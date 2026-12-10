@@ -1,0 +1,38 @@
+{
+  "nav": {
+    "products": "Termékek",
+    "customOrder": "Egyedi megrendelés",
+    "cart": "Kosár",
+    "openMenu": "Menü megnyitása",
+    "closeMenu": "Menü bezárása",
+    "navigation": "Fő navigáció",
+    "darkMode": "Váltás sötét módra",
+    "lightMode": "Váltás világos módra",
+    "profile": "Profil",
+    "orders": "Rendeléseim",
+    "admin": "Adminisztráció",
+    "logout": "Kijelentkezés",
+    "loggedOut": "Sikeresen kijelentkeztél.",
+    "signIn": "Bejelentkezés",
+    "signUp": "Regisztráció",
+    "language": "Nyelvválasztás",
+    "hu": "Magyar",
+    "en": "English"
+  },
+  "footer": {
+    "tagline": "Szeretjük a 3D nyomtatást.",
+    "product": "Termék",
+    "howItWorks": "Hogyan működik?",
+    "pricing": "Árak",
+    "useCases": "Felhasználási példák",
+    "legal": "Jogi információk",
+    "privacy": "Adatvédelem",
+    "terms": "Felhasználási feltételek",
+    "license": "Licenc",
+    "stayUpToDate": "Értesülj az újdonságokról",
+    "email": "E-mail-cím",
+    "emailPlaceholder": "Add meg az e-mail-címed",
+    "subscribe": "Feliratkozás",
+    "rights": "Minden jog fenntartva."
+  }
+}

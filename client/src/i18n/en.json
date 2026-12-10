@@ -1,0 +1,38 @@
+{
+  "nav": {
+    "products": "Products",
+    "customOrder": "Custom order",
+    "cart": "Cart",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "navigation": "Main navigation",
+    "darkMode": "Switch to dark mode",
+    "lightMode": "Switch to light mode",
+    "profile": "Profile",
+    "orders": "Your Orders",
+    "admin": "Admin Console",
+    "logout": "Logout",
+    "loggedOut": "You have been logged out.",
+    "signIn": "Sign In",
+    "signUp": "Sign Up",
+    "language": "Choose language",
+    "hu": "Magyar",
+    "en": "English"
+  },
+  "footer": {
+    "tagline": "We love 3D printing.",
+    "product": "Product",
+    "howItWorks": "How it works",
+    "pricing": "Pricing",
+    "useCases": "Use Cases",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "license": "License",
+    "stayUpToDate": "Stay up to date",
+    "email": "Email address",
+    "emailPlaceholder": "Enter your email",
+    "subscribe": "Subscribe",
+    "rights": "All rights reserved."
+  }
+}
