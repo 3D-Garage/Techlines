@@ -13,12 +13,12 @@ export const emptyCustomOrder = {
   material: "", dimensions: "", quantity: "",
 };
 
-export const formatFileSize = (bytes) => {
+export const formatFileSize = (bytes, locale = "hu-HU") => {
   const divisor = bytes >= 1024 * 1024 ? 1024 * 1024 : bytes >= 1024 ? 1024 : 1;
   const unit = divisor === 1 ? "B" : divisor === 1024 ? "KB" : "MB";
-  return `${(bytes / divisor).toLocaleString("hu-HU", { maximumFractionDigits: 2 })} ${unit}`;
+  return `${(bytes / divisor).toLocaleString(locale, { maximumFractionDigits: 2 })} ${unit}`;
 };
-export const formatOrderDate = (date) => date ? new Date(date).toLocaleString("hu-HU") : "—";
+export const formatOrderDate = (date, locale = "hu-HU") => date ? new Date(date).toLocaleString(locale) : "—";
 
 export const customOrderError = (error, fallback) => {
   if (error.response?.status === 429) return "Túl sok kérés érkezett. Kérjük, próbáld újra később.";

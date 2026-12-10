@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LocaleProvider";
 import {
   CloseButton,
   Flex,
@@ -12,6 +13,7 @@ import { useDispatch } from "react-redux";
 import { addCartItem, removeCartitem } from "../redux/actions/cartAction";
 
 const CartItem = ({ cartItem }) => {
+  const { messages: { ui } } = useLocale();
   const { name, image, price, stock, qty, id } = cartItem;
   const dispatch = useDispatch();
 
@@ -57,7 +59,7 @@ const CartItem = ({ cartItem }) => {
           ))}
         </Select>
         <Text fontWeight="bold">{price} Ft</Text>
-        <CloseButton onClick={() => dispatch(removeCartitem(id))} />
+        <CloseButton onClick={() => dispatch(removeCartitem(id))} aria-label={ui.removeItem} />
       </Flex>
     </Flex>
   );

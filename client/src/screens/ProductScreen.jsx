@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError, formatUi } from "../i18n/ui";
 import { useParams } from "react-router-dom";
 import {
   Box,
@@ -33,6 +35,7 @@ import { addCartItem } from "../redux/actions/cartAction";
 import { useEffect, useState } from "react";
 
 const ProductScreen = () => {
+  const { messages: { ui }, locale } = useLocale();
   const [amount, setAmount] = useState(1);
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState(5);
@@ -65,7 +68,7 @@ const ProductScreen = () => {
   const addItem = () => {
     dispatch(addCartItem(product._id, amount));
     toast({
-      description: "Item has been added ",
+      description: ui.itemHasBeenAdded,
       status: "success",
       isClosable: true,
     });
@@ -75,17 +78,17 @@ const ProductScreen = () => {
 
   const submitReview = async () => {
     if (!comment.trim()) {
-      toast({ description: "Please write a review comment.", status: "warning", isClosable: true });
+      toast({ description: ui.pleaseWriteAReviewComment, status: "warning", isClosable: true });
       return;
     }
     try {
       await dispatch(createProductReview(product._id, comment, rating, title));
-      toast({ description: "Your review has been published.", status: "success", isClosable: true });
+      toast({ description: ui.yourReviewHasBeenPublished, status: "success", isClosable: true });
       setReviewBoxOpen(false);
       setComment("");
       setTitle("");
     } catch (_error) {
-      toast({ description: "The review could not be published.", status: "error", isClosable: true });
+      toast({ description: ui.theReviewCouldNotBePublished, status: "error", isClosable: true });
       dispatch(resetProductError());
     }
   };
@@ -106,8 +109,8 @@ const ProductScreen = () => {
       ) : error ? (
         <Alert status="error">
           <AlertIcon />
-          <AlertTitle>Oops! Something went wrong!</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>{ui.oopsSomethingWentWrong}</AlertTitle>
+          <AlertDescription>{localizeUiError(error, ui, ui.couldNotLoadThisProduct)}</AlertDescription>
         </Alert>
       ) : (
         // This ternary operator checks if the cart is not empty. If it's not empty, it displays the items in the cart.
@@ -150,7 +153,7 @@ const ProductScreen = () => {
                     fontSize="0.8em"
                     colorScheme="green"
                   >
-                    New
+                    {ui.new}
                   </Badge>
                 )}
                 {product.stock === 0 && (
@@ -160,7 +163,7 @@ const ProductScreen = () => {
                     fontSize="0.8em"
                     colorScheme="red"
                   >
-                    Sold out
+                    {ui.soldOut2}
                   </Badge>
                 )}
                 <Heading fontSize="2xl" fontWeight="extrabold">
@@ -194,12 +197,12 @@ const ProductScreen = () => {
                         />
                       </HStack>
                       <Text fontSize={"md"} fontWeight={"bold"} ml={"4px"}>
-                        {product.numberOfReviews} Reviews
+                        {product.numberOfReviews} {ui.reviews}
                       </Text>
                     </Flex>
                   </Box>
                   <Text>{product.description}</Text>
-                  <Text fontWeight={"bold"}>Quantity</Text>
+                  <Text fontWeight={"bold"}>{ui.quantity2}</Text>
                   <Flex
                     w={"170px"}
                     p={"5px"}
@@ -211,7 +214,7 @@ const ProductScreen = () => {
                         borderColor={"purple.500"}
                         isDisabled={amount <= 1}
                         onClick={() => changeAmount("minus")}
-                        aria-label="Remove from amount"
+                        aria-label={ui.removeFromAmount}
                         icon={<MinusIcon />}
                       />
                       <Square
@@ -227,7 +230,7 @@ const ProductScreen = () => {
                         borderColor={"purple.500"}
                         isDisabled={amount >= product.stock}
                         onClick={() => changeAmount("plus")}
-                        aria-label="Add to amount"
+                        aria-label={ui.addToAmount}
                         icon={<AddIcon />}
                       />
                     </ButtonGroup>
@@ -239,9 +242,9 @@ const ProductScreen = () => {
                   >
                     {(() => {
                       if (product.stock === 0) {
-                        return "Sold out";
+                        return ui.soldOut2;
                       } else {
-                        return "Add to cart";
+                        return ui.addToCart;
                       }
                     })()}
                   </Button>
@@ -249,19 +252,19 @@ const ProductScreen = () => {
                     <Flex alignItems={"center"}>
                       <BiPackage size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        Free shipping if order above 10,000 Ft
+                        {ui.freeShippingIfOrderAbove10000}
                       </Text>
                     </Flex>
                     <Flex alignItems={"center"}>
                       <BiCheckShield size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        2 year extended warrantly
+                        {ui.text2YearExtendedWarranty}
                       </Text>
                     </Flex>
                     <Flex alignItems={"center"}>
                       <BiSupport size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        We're here for you 24/7.
+                        {ui.weReHereForYou247}
                       </Text>
                     </Flex>
                   </Stack>
@@ -286,26 +289,26 @@ const ProductScreen = () => {
             </Stack>
             {userInfo && (
               <Box my="8">
-                <Tooltip label={hasUserReviewed() ? "You have already reviewed this product." : ""}>
+                <Tooltip label={hasUserReviewed() ? ui.youHaveAlreadyReviewedThisProduct : ""}>
                   <Button colorScheme="purple" isDisabled={hasUserReviewed()} onClick={() => setReviewBoxOpen((open) => !open)}>
-                    Write a review
+                    {ui.writeAReview}
                   </Button>
                 </Tooltip>
                 {reviewBoxOpen && (
                   <Stack mt="4" spacing="3">
                     <HStack>{[1, 2, 3, 4, 5].map((value) => (
-                      <IconButton key={value} aria-label={`${value} stars`} variant="outline" onClick={() => setRating(value)} icon={<StarIcon color={rating >= value ? "purple.500" : "gray.300"} />} />
+                      <IconButton key={value} aria-label={formatUi(ui.countStars, {count: value})} variant="outline" onClick={() => setRating(value)} icon={<StarIcon color={rating >= value ? "purple.500" : "gray.300"} />} />
                     ))}</HStack>
-                    <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Review title" focusBorderColor="purple.500" />
-                    <Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder={`What do you think about ${product.name}?`} focusBorderColor="purple.500" />
-                    <Button alignSelf="flex-start" colorScheme="purple" onClick={submitReview}>Publish review</Button>
+                    <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={ui.reviewTitle} focusBorderColor="purple.500" />
+                    <Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder={formatUi(ui.whatDoYouThinkAboutProduct, {product: product.name})} focusBorderColor="purple.500" />
+                    <Button alignSelf="flex-start" colorScheme="purple" onClick={submitReview}>{ui.publishReview}</Button>
                   </Stack>
                 )}
               </Box>
             )}
             <Stack>
               <Text fontSize={"xl"} fontWeight={"bold"}>
-                Reviews
+                {ui.reviews}
               </Text>
               {product.reviews.length ? (
                 <SimpleGrid
@@ -336,8 +339,8 @@ const ProductScreen = () => {
                       <Box py="12px">{review.comment}</Box>
                       <Text fontSize={"sm"} color={"gray.400"}>
                         {" "}
-                        by {review.name},{" "}
-                        {new Date(review.createdAt).toDateString()}
+                        {ui.by} {review.name},{" "}
+                        {new Date(review.createdAt).toLocaleDateString(locale)}
                       </Text>
                     </Box>
                   ))}
@@ -345,7 +348,7 @@ const ProductScreen = () => {
               ) : (
                 <Flex alignItems={"center"}>
                   <Text fontWeight={"semibold"} ml={"4px"} mr={"4px"}>
-                    Sorry. There are no reviews on this product yet.{" "}
+                    {ui.sorryThereAreNoReviewsOnThis}{" "}
                   </Text>
                   <CgSmileNone />
                 </Flex>

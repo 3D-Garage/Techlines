@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Box,
   Button,
@@ -26,6 +28,7 @@ import { useLocation } from "react-router";
 import { Navigate } from "react-router-dom";
 
 const ProfileScreen = () => {
+  const { messages: { ui }, locale } = useLocale();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.user);
   const { userInfo, error, loading, updateSuccess } = user;
@@ -35,13 +38,13 @@ const ProfileScreen = () => {
   useEffect(() => {
     if (updateSuccess) {
       toast({
-        description: "Profile saved.",
+        description: ui.profileSaved,
         status: "success",
         isClosable: true,
       });
       dispatch(resetUpdateSuccess());
     }
-  }, [dispatch, toast, updateSuccess]);
+  }, [dispatch, toast, updateSuccess, ui]);
 
   return userInfo ? (
     <Formik
@@ -52,12 +55,12 @@ const ProfileScreen = () => {
         confirmPassword: "",
       }}
       validationSchema={Yup.object({
-        name: Yup.string().required("A name is required."),
-        email: Yup.string().email("Invalid email").required("An email address is required."),
-        password: Yup.string().test("password-length", "Password must be at least 6 characters.",
+        name: Yup.string().required("aNameIsRequired"),
+        email: Yup.string().email("invalidEmail").required("anEmailAddressIsRequired"),
+        password: Yup.string().test("password-length", ui.passwordMustBeAtLeast6Characters,
           (value) => !value || (value.length >= 6 && Boolean(value.trim()))),
-        confirmPassword: Yup.string().oneOf([Yup.ref("password")], "Passwords must match.")
-          .when("password", { is: (value) => Boolean(value), then: (schema) => schema.required("Confirm your password.") }),
+        confirmPassword: Yup.string().oneOf([Yup.ref("password")], "passwordsMustMatch")
+          .when("password", { is: (value) => Boolean(value), then: (schema) => schema.required("confirmYourPassword") }),
       })}
       onSubmit={(values) => {
         dispatch(updateProfile(userInfo._id, values.name, values.email, values.password));
@@ -74,7 +77,7 @@ const ProfileScreen = () => {
           <Stack spacing={10} direction={{ base: "column", lg: "row" }} align={{ lg: "flex-start" }}>
             <Stack flex={"1.5"} mb={{ base: "2xl", md: "none" }}>
               <Heading fontSize={"2xl"} fontWeight={"extrabold"}>
-                Profile
+                {ui.profile}
               </Heading>
               <Stack spacing={6}>
                 <Stack spacing={6} as={"form"} onSubmit={formik.handleSubmit}>
@@ -87,8 +90,8 @@ const ProfileScreen = () => {
                       textAlign="center"
                     >
                       <AlertIcon />
-                      <AlertTitle>Upps! We are sorry!</AlertTitle>
-                      <AlertDescription>{error}</AlertDescription>
+                      <AlertTitle>{ui.somethingWentWrong}</AlertTitle>
+                      <AlertDescription>{localizeUiError(error, ui, ui.couldNotSaveYourProfile)}</AlertDescription>
                     </Alert>
                   )}
                   <Stack spacing={5}>
@@ -96,27 +99,27 @@ const ProfileScreen = () => {
                       <TextField
                         type="text"
                         name="name"
-                        placeholder="Yuor first and last name."
-                        label="Full name"
+                        placeholder={ui.yourFirstAndLastName}
+                        label={ui.fullName}
                       />
-                      <TextField type="text" name="email" placeholder="you@example.com" label="Email" />
+                      <TextField type="text" name="email" placeholder="you@example.com" label={ui.email} />
                       <PasswordTextField
                         type="password"
                         name="password"
-                        placeholder="Leave blank to keep your current password"
-                        label="New password (optional)"
+                        placeholder={ui.leaveBlankToKeepYourCurrentPassword}
+                        label={ui.newPasswordOptional}
                       />
                       <PasswordTextField
                         type="password"
                         name="confirmPassword"
-                        placeholder="Confirm your password"
-                        label="Confirm your password"
+                        placeholder={ui.confirmYourPassword2}
+                        label={ui.confirmYourPassword2}
                       />
                     </FormControl>
                   </Stack>
                   <Stack spacing="6">
                     <Button colorScheme="purple" size="lg" fontSize="md" isLoading={loading} type="submit">
-                      Save
+                      {ui.save}
                     </Button>
                   </Stack>
                 </Stack>
@@ -125,12 +128,12 @@ const ProfileScreen = () => {
             <Flex direction="column" align="center" flex="1">
               <Card border={"1px"} borderColor={"whiteAlpha.300"}>
                 <CardHeader>
-                  <Heading size="md">User Report</Heading>
+                  <Heading size="md">{ui.userReport}</Heading>
                 </CardHeader>
                 <CardBody>
                   <Stack divider={<StackDivider />} spacing="4">
                     <Box pt="2" fontSize="sm">
-                      Register on {new Date(userInfo.createdAt).toDateString()}
+                      {ui.registerOn} {new Date(userInfo.createdAt).toLocaleDateString(locale)}
                     </Box>
                   </Stack>
                 </CardBody>
