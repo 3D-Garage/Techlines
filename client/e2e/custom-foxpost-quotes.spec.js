@@ -54,7 +54,10 @@ test("admin estimate and guest acceptance use the quoted shipping price and nati
   await expect(page.getByRole("button",{name:"Fizetési kötelezettséggel járó megrendelés"})).toBeDisabled();
   await page.getByRole("button",{name:"FOXPOST automata kiválasztása"}).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button",{name:"Teszt pont kiválasztása"}).click();
-  await page.getByLabel("Címzett mobilszáma").fill("+36301234567");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const phone=page.getByLabel("Címzett mobilszáma");
+  await phone.fill("+36301234567");
+  await expect(phone).toHaveValue("+36301234567");
   await page.getByText("Elolvastam és elfogadom a feltételeket.").click();
   await page.getByRole("button",{name:"Fizetési kötelezettséggel járó megrendelés"}).click();
   await expect(page.getByText(/Az ajánlatot elfogadtad/)).toBeVisible();
