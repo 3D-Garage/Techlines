@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LocaleProvider";
 import { Button, Flex, Heading, Stack, Text, useColorModeValue as mode, Badge } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { FaArrowRight } from "react-icons/fa";
@@ -5,6 +6,7 @@ import { useSelector } from "react-redux";
 import { Link as ReactLink, useNavigate } from "react-router-dom";
 
 const CartOrderSummary = () => {
+  const { messages: { ui } } = useLocale();
   const [buttonLoading, setButtonLoading] = useState();
   const [quote, setQuote] = useState({
     subtotal: 0,
@@ -57,23 +59,23 @@ const CartOrderSummary = () => {
   return (
     <Stack spacing={8} borderWidth={"1px"} rounded={"lg"} padding={8} w={"full"}>
       <Heading size={"md"} y>
-        Order Summary
+        {ui.orderSummary}
       </Heading>
       <Stack spacing={"6"}>
         <Flex justify={"space-between"}>
           <Text fontWeight={"medium"} color={mode("gray.600", "gray.400")}>
-            Subtotal
+            {ui.subtotal}
           </Text>
           <Text fontWeight={"medium"}>{Number(quote.subtotal || 0).toLocaleString("hu-HU")} Ft</Text>
         </Flex>
         <Flex justify={"space-between"}>
           <Text fontWeight={"medium"} color={mode("gray.600", "gray.400")}>
-            Shipping
+            {ui.shipping}
           </Text>
           <Text fontWeight={"medium"}>
             {quote.shippingPrice === 0 ? (
               <Badge rounded="full" px="2" fontSize="0.8em" colorScheme="green">
-                Free
+                {ui.free}
               </Badge>
             ) : (
               `${Number(quote.shippingPrice || 0).toLocaleString("hu-HU")} Ft`
@@ -82,7 +84,7 @@ const CartOrderSummary = () => {
         </Flex>
         <Flex justify="space-between">
           <Text fontSize="l" fontWeight="extrabold">
-            Total
+            {ui.total}
           </Text>
           <Text fontSize="l" fontWeight="extrabold">
             {Number(quote.total || 0).toLocaleString("hu-HU")} Ft
@@ -99,7 +101,7 @@ const CartOrderSummary = () => {
         isLoading={buttonLoading}
         onClick={() => checkoutHandler()}
       >
-        Checkout
+        {ui.checkout}
       </Button>
     </Stack>
   );

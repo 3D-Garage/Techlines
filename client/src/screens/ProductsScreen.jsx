@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Center,
   Spinner,
@@ -15,6 +17,7 @@ import { getProducts } from "../redux/actions/productAction";
 import { useEffect } from "react";
 
 const ProductsScreen = () => {
+  const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
   const productList = useSelector((state) => state.products);
   const { loading, error, products } = productList;
@@ -39,8 +42,8 @@ const ProductsScreen = () => {
       ) : error ? (
         <Alert status="error">
           <AlertIcon />
-          <AlertTitle>Upps! Something went wrong!</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>{ui.somethingWentWrong}</AlertTitle>
+          <AlertDescription>{localizeUiError(error, ui, ui.couldNotLoadProducts)}</AlertDescription>
         </Alert>
       ) : (
         products.map((product) => (

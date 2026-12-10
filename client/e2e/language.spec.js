@@ -81,3 +81,56 @@ test("an invalid stored language falls back to Hungarian and account links follo
   await expect(menu.getByRole("menuitem", { name: "Admin Console" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Logout" })).toBeVisible();
 });
+
+test("product badges, active form errors, and the custom quote form follow HU/EN", async ({ page }) => {
+  await page.route("**/api/products", (route) => route.fulfill({ json: [{
+    _id: "507f1f77bcf86cd799439014", name: "Fixture", image: "/favicon.png",
+    productIsNew: true, stock: 0, price: 2000, rating: 0, numberOfReviews: 0,
+  }] }));
+  await page.route("**/api/custom-orders/config", (route) => route.fulfill({
+    json: { maxFileSizeBytes: 10485760, supportedExtensions: [".stl"] },
+  }));
+  await page.goto("/products");
+  await expect(page.getByText("Elfogyott", { exact: true })).toBeVisible();
+  await expect(page.getByText("Új", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByText("Sold Out", { exact: true })).toBeVisible();
+  await expect(page.getByText("New", { exact: true })).toBeVisible();
+
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("An email address is required.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Magyar", exact: true }).click();
+  await expect(page.getByText("Add meg az e-mail-címedet.", { exact: true })).toBeVisible();
+
+  await page.goto("/custom-order");
+  await page.getByRole("button", { name: "Kérés elküldése", exact: true }).click();
+  await expect(page.getByText("Add meg a neved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Contact details", exact: true })).toBeVisible();
+  await expect(page.getByText("Enter your name.", { exact: true })).toBeVisible();
+});
+
+test("an unknown API error uses a localized user-facing fallback", async ({ page }) => {
+  await page.route("**/api/products", (route) => route.fulfill({
+    status: 503, json: { message: "Internal supplier debug message" },
+  }));
+  await page.goto("/products");
+  await expect(page.getByText("A termékek nem tölthetők be.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByText("Could not load products.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Internal supplier debug message")).toHaveCount(0);
+});
+
+test("known sign-in API errors keep their meaning after switching languages", async ({ page }) => {
+  await page.route("**/api/users/login", (route) => route.fulfill({
+    status: 401, json: { message: "Invalid email or password" },
+  }));
+  await page.goto("/login");
+  await page.locator('input[name="email"]').fill("fixture@example.com");
+  await page.locator('input[name="password"]').fill("fixture");
+  await page.getByRole("button", { name: "Bejelentkezés", exact: true }).click();
+  await expect(page.getByText("Hibás e-mail-cím vagy jelszó.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByRole("alert").getByText("Invalid credentials", { exact: true })).toBeVisible();
+});

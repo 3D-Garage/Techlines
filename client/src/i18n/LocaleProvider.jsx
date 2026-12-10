@@ -4,7 +4,7 @@ import en from "./en.json";
 
 const messages = { hu, en };
 const languageKey = "techlines.language";
-const defaultLocale = { language: "hu", messages: hu };
+const defaultLocale = { language: "hu", locale: "hu-HU", messages: hu };
 const LocaleContext = createContext(null);
 
 function isLanguage(value) {
@@ -38,7 +38,7 @@ export function LocaleProvider({ children }) {
   }
 
   return (
-    <LocaleContext.Provider value={{ language, messages: messages[language], changeLanguage }}>
+    <LocaleContext.Provider value={{ language, locale: language === "hu" ? "hu-HU" : "en-GB", messages: messages[language], changeLanguage }}>
       {children}
     </LocaleContext.Provider>
   );

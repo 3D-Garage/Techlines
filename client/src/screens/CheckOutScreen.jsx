@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import { Box, Heading, Stack, Flex, useToast } from "@chakra-ui/react";
 import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +10,7 @@ import { clearPurchasedCartItems } from "../redux/actions/cartAction";
 import { resetOrder } from "../redux/actions/orderAction";
 
 const AuthenticatedCheckout = ({ userInfo }) => {
+  const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const toast = useToast();
@@ -16,7 +19,7 @@ const AuthenticatedCheckout = ({ userInfo }) => {
     dispatch(resetOrder());
     navigate("/order-success");
   };
-  const onPaymentError = (error) => toast({ description: error?.message || "The payment could not be completed.", status: "error", isClosable: true });
+  const onPaymentError = (error) => toast({ description: localizeUiError(error?.message, ui, ui.thePaymentCouldNotBeCompleted), status: "error", isClosable: true });
   const checkout = useCheckout({ userId: userInfo._id, token: userInfo.token, onSuccess: onPaymentSuccess, onError: onPaymentError });
   const lockedCheckout = checkout.active && !["FAILED", "EXPIRED"].includes(checkout.active.status) ? checkout.active : null;
 
@@ -31,7 +34,7 @@ const AuthenticatedCheckout = ({ userInfo }) => {
       <Stack direction={{ base: "column", lg: "row" }} align={{ lg: "flex-start" }}>
         <Stack spacing={{ base: "8", md: "10" }} flex={"1.5"} mb={{ base: "12", md: "none" }}>
           <Heading fontSize={"2xl"} fontWeight={"extrabold"}>
-            Shipping Information
+            {ui.shippingInformation}
           </Heading>
           <Stack spacing={"6"}><ShippingInformation lockedCheckout={lockedCheckout} recoveryId={checkout.active?.requestId || checkout.active?.checkoutId} /></Stack>
         </Stack>

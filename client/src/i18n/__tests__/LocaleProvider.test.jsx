@@ -36,11 +36,18 @@ test("continues to work if storage is blocked", () => {
   expect(document.documentElement.lang).toBe("en");
 });
 
-test("both languages include the same navigation and footer keys", () => {
+test("both languages include the same nonempty translation keys", () => {
   expect(Object.keys(en).sort()).toEqual(Object.keys(hu).sort());
   for (const section of Object.keys(hu)) {
     expect(Object.keys(en[section]).sort()).toEqual(Object.keys(hu[section]).sort());
     expect(Object.values(en[section]).every((text) => text.trim())).toBe(true);
     expect(Object.values(hu[section]).every((text) => text.trim())).toBe(true);
+  }
+});
+
+test("dynamic translations use matching placeholder names", () => {
+  const tokens = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const [key, text] of Object.entries(hu.ui)) {
+    expect(tokens(en.ui[key])).toEqual(tokens(text));
   }
 });

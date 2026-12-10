@@ -1,8 +1,10 @@
+import { useLocale } from "../i18n/LocaleProvider";
 import { Flex, Select, useColorModeValue as mode, Box, Text, Divider, Spacer, Image } from "@chakra-ui/react";
 import { useDispatch } from "react-redux";
 import { addCartItem } from "../redux/actions/cartAction";
 
 const CheckoutItem = ({ cartItem, readOnly = false }) => {
+  const { messages: { ui } } = useLocale();
   const { name, image, price, stock, qty, id } = cartItem;
   const dispatch = useDispatch();
 
@@ -24,7 +26,7 @@ const CheckoutItem = ({ cartItem, readOnly = false }) => {
             {name}
           </Text>
           <Spacer />
-          {readOnly ? <Text>Quantity: {qty}</Text> : <Select
+          {readOnly ? <Text>{ui.quantity} {qty}</Text> : <Select
             maxW="64px"
             focusBorderColor={mode("orange.500", "orange.200")}
             value={qty}
