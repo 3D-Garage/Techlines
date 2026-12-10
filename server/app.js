@@ -9,6 +9,7 @@ import orderRoutes from "./routes/orderRoutes.js";
 import paypalRoutes from "./routes/paypalRoutes.js";
 import checkoutRoutes from "./routes/checkoutRoutes.js";
 import shippingRoutes from "./routes/shippingRoutes.js";
+import customFoxpostQuoteRoutes from "./routes/customFoxpostQuoteRoutes.js";
 import customOrderRoutes from "./routes/customOrderRoutes.js";
 
 function corsOrigin() {
@@ -56,6 +57,7 @@ export function createApp({ storefrontDirectory, cspMode = process.env.STOREFRON
 
   // This router applies its submission limiter before parsing either JSON or multipart.
   app.use("/api/custom-orders", customOrderRoutes);
+  app.use("/api/custom-foxpost-quotes", customFoxpostQuoteRoutes);
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api/products", productRoutes);

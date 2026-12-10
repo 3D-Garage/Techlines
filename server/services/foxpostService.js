@@ -33,7 +33,7 @@ export function normalizeLocker(point, now = Date.now()) {
 }
 
 // The factory keeps the clock and transport replaceable in deterministic tests.
-export function createFoxpostDirectory({ fetchList = (...args) => fetch(...args), now = Date.now } = {}) {
+export function createFoxpostDirectory({ fetchList = (...args) => fetch(...args), now = Date.now, cacheTtlMs = CACHE_TTL } = {}) {
   let cache, pending;
   return {
     async getLockers() {
@@ -46,7 +46,7 @@ export function createFoxpostDirectory({ fetchList = (...args) => fetch(...args)
           if (!Array.isArray(points) || !points.length) throw new Error("Invalid FOXPOST list");
           const lockers = points.map((point) => normalizeLocker(point, now())).filter(Boolean);
           if (!lockers.length) throw new Error("No eligible FOXPOST lockers");
-          cache = { lockers, expiresAt: now() + CACHE_TTL };
+          cache = { lockers, expiresAt: now() + cacheTtlMs };
           return lockers;
         } catch (_error) {
           throw fail("A FOXPOST automatalista nem érhető el. Próbáld újra, vagy válassz másik szállítási módot.", 503);
