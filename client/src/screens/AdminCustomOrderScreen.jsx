@@ -1,3 +1,4 @@
+import CustomFoxpostQuotePanel from "../components/CustomFoxpostQuotePanel";
 import {
   Alert, AlertIcon, Box, Button, Divider, FormControl, FormErrorMessage, FormLabel, Heading,
   Select, SimpleGrid, Spinner, Stack, Text, Textarea, useToast,
@@ -123,6 +124,7 @@ const AdminCustomOrderScreen = () => {
           </Stack> : <Text>Nincs csatolt modellfájl.</Text>}
         </Box>
         <Divider />
+        <CustomFoxpostQuotePanel key={id} id={id} token={token} />
         <Stack as="form" onSubmit={save} spacing="5">
           <Heading as="h2" size="md">Kérés kezelése</Heading>
           {saveError && <Alert status="error"><AlertIcon />{saveError}</Alert>}

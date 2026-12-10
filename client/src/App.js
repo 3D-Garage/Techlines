@@ -13,6 +13,7 @@ import CheckOutScreen from "./screens/CheckOutScreen";
 import YourOrdersScreen from "./screens/YourOrdersScreen";
 import AdminConsoleScreen from "./screens/AdminConsoleScreen";
 import OrderSuccessScreen from "./screens/OrderSuccessScreen";
+import CustomFoxpostQuoteScreen from "./screens/CustomFoxpostQuoteScreen";
 import CustomOrderScreen from "./screens/CustomOrderScreen";
 import AdminCustomOrdersScreen from "./screens/AdminCustomOrdersScreen";
 import AdminCustomOrderScreen from "./screens/AdminCustomOrderScreen";
@@ -27,6 +28,7 @@ function App() {
             <Route path="/" element={<Home />}></Route>
             <Route path="/product/:id" element={<ProductScreen />}></Route>
             <Route path="/products" element={<ProductsScreen />}></Route>
+            <Route path="/custom-quote/:id" element={<CustomFoxpostQuoteScreen />}></Route>
             <Route path="/custom-order" element={<CustomOrderScreen />}></Route>
             <Route path="/cart" element={<CartScreen />}></Route>
             <Route path="/login" element={<LoginScreen />}></Route>
