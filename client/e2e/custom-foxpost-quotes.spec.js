@@ -12,7 +12,7 @@ test("admin estimate and guest acceptance use the quoted shipping price and nati
   await page.addInitScript(()=>localStorage.setItem("userInfo",JSON.stringify({
     _id:"507f1f77bcf86cd799439013", name:"Teszt Admin", email:"admin@example.com", token:"fixture-admin",isAdmin:true
   })));
-  await page.route("https://cdn.foxpost.hu/apt-finder/v1/app/**",route=>route.fulfill({contentType:"text/html",
+  await page.route("https://cdn.foxpost.hu/apt-finder/v1/app/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",
     body:`<button onclick='parent.postMessage({place_id:"123"},"*")'>Teszt pont kiválasztása</button>`}));
   await page.route("**/api/**",async route=>{
     const request=route.request(), path=new URL(request.url()).pathname;
