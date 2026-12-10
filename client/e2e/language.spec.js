@@ -63,16 +63,17 @@ test("mobile navigation switches languages without overflowing a 320px viewport"
 test("an invalid stored language falls back to Hungarian and account links follow the switch", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("techlines.language", "unexpected");
-    localStorage.setItem("userInfo", JSON.stringify({ _id: "507f1f77bcf86cd799439013", name: "Test Admin", isAdmin: true }));
+    localStorage.setItem("userInfo", JSON.stringify({ _id: "507f1f77bcf86cd799439013", name: "Test Admin", token: "test-token", isAdmin: true }));
   });
-  await page.goto("/login");
+  await page.goto("/cart");
   const account = page.getByRole("button", { name: "Test Admin" });
   await account.click();
   const menu = page.getByRole("menu");
   await expect(page.locator("html")).toHaveAttribute("lang", "hu");
   await expect(menu.getByRole("menuitem", { name: "Rendeléseim" })).toHaveAttribute("href", "/your-orders");
   await expect(menu.getByRole("menuitem", { name: "Adminisztráció" })).toHaveAttribute("href", "/admin-console");
-  await menu.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await account.click();
   await expect(menu.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");

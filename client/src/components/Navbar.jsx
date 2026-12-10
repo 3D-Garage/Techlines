@@ -133,10 +133,10 @@ const Navbar = () => {
           />
           {userInfo ? (
             <Menu>
-              <MenuButton px={4} py={2} transition={"all 0.3s"} as={Button}>
-                <HStack>
+              <MenuButton aria-label={userInfo.name} px={4} py={2} transition={"all 0.3s"} as={Button}>
+                <HStack as="span" aria-hidden="true">
                   <FaUser />
-                  <Text maxW={{ base: "25vw", lg: "160px" }} isTruncated>{userInfo.name}</Text>
+                  <Text as="span" maxW={{ base: "25vw", lg: "160px" }} isTruncated>{userInfo.name}</Text>
                   <ChevronDownIcon />{" "}
                 </HStack>
               </MenuButton>
