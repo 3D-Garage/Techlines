@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import useCheckout, { checkoutStorageKey, quoteChangeStorageKey } from "../useCheckout";
+import en from "../../i18n/en.json";
+import hu from "../../i18n/hu.json";
+import { localizeCheckoutError } from "../../i18n/ui";
 const input = { expectedTotal: 2490, items: [{ productId: "product", qty: 1 }], shippingMethod: "standard", shippingAddress: { address: "Webshop utca 1", city: "Budapest", postalCode: "1111", country: "HU" } };
 const key = checkoutStorageKey("owner");
 let onSuccess, onError;
@@ -36,6 +39,21 @@ test("sends the webshop address and persists request identity before creation", 
   expect(await screen.findByText("READY")).toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(key)).checkoutId).toBe("checkout");
 });
+test.each([
+  ["INVALID_SHIPPING_COUNTRY", "invalidShippingCountry"],
+  ["INVALID_SHIPPING_POSTAL_CODE", "invalidShippingPostalCode"],
+])("localizes checkout rejection %s without using the server text", async (code, keyName) => {
+  fetch.mockResolvedValueOnce(response({ code, message: "Invalid country or postal code.", creationRejected: true }, 400));
+  render(<Harness />);
+  await act(async () => { fireEvent.click(screen.getByText("Create")); });
+
+  expect(onError).toHaveBeenCalledTimes(1);
+  const [error] = onError.mock.calls[0];
+  expect(localizeCheckoutError(error, hu.ui)).toBe(hu.ui[keyName]);
+  expect(localizeCheckoutError(error, en.ui)).toBe(en.ui[keyName]);
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
 test("202 confirmation preserves the active checkout and never calls success", async () => {
   fetch.mockResolvedValueOnce(response({ checkoutId: "checkout", id: "paypal", status: "READY" }))
     .mockResolvedValueOnce(response({ checkoutId: "checkout", status: "PROCESSING" }, 202));

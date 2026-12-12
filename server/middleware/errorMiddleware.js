@@ -9,6 +9,10 @@ const parserErrors = {
   "request.aborted": [400, "Invalid request body."],
 };
 
+const publicErrorCodes = new Set([
+  "QUOTE_CHANGED", "INVALID_SHIPPING_ADDRESS", "INVALID_SHIPPING_COUNTRY", "INVALID_SHIPPING_POSTAL_CODE",
+]);
+
 export const notFound = (_req, res) => res.status(404).json({ message: "Not Found" });
 
 export const errorHandler = (err, _req, res, next) => {
@@ -20,10 +24,8 @@ export const errorHandler = (err, _req, res, next) => {
   if (err instanceof HttpError) {
     const body = { message: err.message };
     if (err.creationRejected === true) body.creationRejected = true;
-    if (err.code === "QUOTE_CHANGED") {
-      body.code = "QUOTE_CHANGED";
-      body.quote = err.quote;
-    }
+    if (publicErrorCodes.has(err.code)) body.code = err.code;
+    if (err.code === "QUOTE_CHANGED") body.quote = err.quote;
     if (err.errors) body.errors = err.errors;
     return res.status(err.statusCode).json(body);
   }

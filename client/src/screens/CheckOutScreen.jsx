@@ -1,5 +1,5 @@
 import { useLocale } from "../i18n/LocaleProvider";
-import { localizeUiError } from "../i18n/ui";
+import { localizeCheckoutError } from "../i18n/ui";
 import { Box, Heading, Stack, Flex, useToast } from "@chakra-ui/react";
 import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -19,7 +19,7 @@ const AuthenticatedCheckout = ({ userInfo }) => {
     dispatch(resetOrder());
     navigate("/order-success");
   };
-  const onPaymentError = (error) => toast({ description: localizeUiError(error?.message, ui, ui.thePaymentCouldNotBeCompleted), status: "error", isClosable: true });
+  const onPaymentError = (error) => toast({ description: localizeCheckoutError(error, ui), status: "error", isClosable: true });
   const checkout = useCheckout({ userId: userInfo._id, token: userInfo.token, onSuccess: onPaymentSuccess, onError: onPaymentError });
   const lockedCheckout = checkout.active && !["FAILED", "EXPIRED"].includes(checkout.active.status) ? checkout.active : null;
 

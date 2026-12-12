@@ -12,6 +12,8 @@ const byText = new Map([
   ...Object.entries(en.ui).map(([key, text]) => [text, key]),
   ["Invalid email or password", "invalidCredentials"],
   ["Invalid email or password.", "invalidCredentials"],
+  ["A complete, valid shipping address is required.", "invalidShippingAddress"],
+  ["Invalid country or postal code.", "invalidShippingCountryOrPostalCode"],
 ]);
 
 export function localizeUiError(message, ui, fallback) {
@@ -22,6 +24,17 @@ export function localizeUiError(message, ui, fallback) {
   const sizeError = /^A fájl legfeljebb ([\d.,\s]+ (?:B|KB|MB)) lehet\.$/.exec(message);
   if (sizeError) return formatUi(ui.fileMustBeNoLargerThanSize, { size: sizeError[1] });
   return fallback;
+}
+
+const checkoutErrorKeys = new Map([
+  ["INVALID_SHIPPING_ADDRESS", "invalidShippingAddress"],
+  ["INVALID_SHIPPING_COUNTRY", "invalidShippingCountry"],
+  ["INVALID_SHIPPING_POSTAL_CODE", "invalidShippingPostalCode"],
+]);
+
+export function localizeCheckoutError(error, ui) {
+  const message = checkoutErrorKeys.get(error?.code) ?? error?.message;
+  return localizeUiError(message, ui, ui.thePaymentCouldNotBeCompleted);
 }
 
 const customStatuses = {new:"new",review:"underReview",quoted:"quoteSent",accepted:"accepted",printing:"printing",completed:"completed",rejected:"rejected"};
