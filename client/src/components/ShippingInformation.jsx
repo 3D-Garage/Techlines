@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import { Alert, AlertIcon, Box, Button, Flex, FormControl, FormHelperText, FormLabel, Heading, Input, Radio, RadioGroup, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -8,6 +10,7 @@ import { normalizeRecipientPhone, readShippingDraft, shippingDraftKey } from "..
 import FoxpostLockerPicker from "./FoxpostLockerPicker";
 
 const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
+  const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.user.userInfo);
   const selectedMethod = useSelector((state) => state.cart.shippingMethod);
@@ -63,41 +66,41 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
 
   const update = (event) => setAddress((current) => ({ ...current, [event.target.name]: event.target.value }));
   return <Stack spacing="8">
-    {lockedCheckout && <Text>The prepared payment uses these saved shipping details. Changes to your cart are kept for a later purchase.</Text>}
+    {lockedCheckout && <Text>{ui.thePreparedPaymentUsesTheseSavedShipping}</Text>}
     <Box>
-      <Heading fontSize="2xl" mb="5">Shipping Method</Heading>
+      <Heading fontSize="2xl" mb="5">{ui.shippingMethod}</Heading>
       <RadioGroup value={shippingMethod} isDisabled={Boolean(lockedCheckout)} onChange={(value) => { setPickerOpen(false); dispatch(selectShippingMethod(value)); }}>
         <Stack direction={{ base: "column", xl: "row" }} spacing="6">
-          <Radio value="standard" colorScheme="purple"><Text fontWeight="bold">Standard 1,490 Ft</Text><Text fontSize="sm">10 000 Ft termékösszegtől ingyenes.</Text></Radio>
-          <Radio value="express" colorScheme="purple"><Text fontWeight="bold">Express 3,990 Ft</Text><Text fontSize="sm">Dispatched within 24 hours.</Text></Radio>
-          <Radio value="foxpost" colorScheme="purple"><Text fontWeight="bold">FOXPOST csomagautomata</Text><Text fontSize="sm">1 490 Ft; 10 000 Ft termékösszegtől ingyenes.</Text></Radio>
+          <Radio value="standard" colorScheme="purple"><Text fontWeight="bold">{ui.standard1490Ft}</Text><Text fontSize="sm">{ui.freeOnProductTotalsOfHuf10}</Text></Radio>
+          <Radio value="express" colorScheme="purple"><Text fontWeight="bold">{ui.express3990Ft}</Text><Text fontSize="sm">{ui.dispatchedWithin24Hours}</Text></Radio>
+          <Radio value="foxpost" colorScheme="purple"><Text fontWeight="bold">{ui.foxpostParcelLocker}</Text><Text fontSize="sm">{ui.huf1490FreeOnProductTotals}</Text></Radio>
         </Stack>
       </RadioGroup>
     </Box>
     {shippingMethod === "foxpost" ? <Stack spacing="5">
-      <Box><Text fontWeight="bold">Címzett: {lockedCheckout?.recipientName || user.name}</Text><Text>E-mail: {lockedCheckout?.recipientEmail || user.email}</Text></Box>
+      <Box><Text fontWeight="bold">{ui.recipient} {lockedCheckout?.recipientName || user.name}</Text><Text>{ui.email2} {lockedCheckout?.recipientEmail || user.email}</Text></Box>
       <FormControl isRequired isDisabled={Boolean(lockedCheckout)} isInvalid={Boolean(displayedPhone) && !normalizeRecipientPhone(displayedPhone)}>
-        <FormLabel>Magyar mobiltelefonszám</FormLabel>
+        <FormLabel>{ui.hungarianMobileNumber}</FormLabel>
         <Input name="recipientPhone" type="tel" autoComplete="tel" value={displayedPhone} onChange={(event) => setPhone(event.target.value)} placeholder="+36 30 123 4567" />
-        <FormHelperText>Az átvételhez szükséges értesítést erre a számra küldik.</FormHelperText>
-        {Boolean(displayedPhone) && !normalizeRecipientPhone(displayedPhone) && <Text color="red.500">Adj meg érvényes magyar mobiltelefonszámot.</Text>}
+        <FormHelperText>{ui.collectionNotificationsAreSentToThisNumber}</FormHelperText>
+        {Boolean(displayedPhone) && !normalizeRecipientPhone(displayedPhone) && <Text color="red.500">{ui.enterAValidHungarianMobileNumber}</Text>}
       </FormControl>
       {displayedLocker && <Box borderWidth="1px" rounded="md" p="4"><Text fontWeight="bold">{displayedLocker.name}</Text><Text>{displayedLocker.address}</Text></Box>}
-      {lockedCheckout && !displayedLocker && <Text>Mentett automataazonosító: {lockedCheckout.foxpostLockerId || lockedCheckout.payload?.foxpostLockerId}</Text>}
+      {lockedCheckout && !displayedLocker && <Text>{ui.savedLockerId} {lockedCheckout.foxpostLockerId || lockedCheckout.payload?.foxpostLockerId}</Text>}
       {!lockedCheckout && <>
-        {listError && <Alert status="error"><AlertIcon />{listError}</Alert>}
-        {listError && <Button onClick={() => setRetry((value) => value + 1)}>Automatalista újratöltése</Button>}
-        {lockers && locker && !lockers.some((point) => point.place_id === locker.place_id) && <Alert status="warning"><AlertIcon />A korábbi automata jelenleg nem választható. Válassz másik automatát.</Alert>}
-        <Button colorScheme="purple" isDisabled={!lockers} isLoading={!lockers && !listError} onClick={() => setPickerOpen(true)}>{locker ? "Másik automata választása" : "Automata választása"}</Button>
+        {listError && <Alert status="error"><AlertIcon />{localizeUiError(listError, ui, ui.theLockerListCouldNotBeLoaded)}</Alert>}
+        {listError && <Button onClick={() => setRetry((value) => value + 1)}>{ui.reloadLockerList}</Button>}
+        {lockers && locker && !lockers.some((point) => point.place_id === locker.place_id) && <Alert status="warning"><AlertIcon />{ui.thePreviousLockerIsNotCurrentlyAvailable}</Alert>}
+        <Button colorScheme="purple" isDisabled={!lockers} isLoading={!lockers && !listError} onClick={() => setPickerOpen(true)}>{locker ? ui.chooseADifferentLocker : ui.chooseALocker}</Button>
         <FoxpostLockerPicker isOpen={pickerOpen} onClose={() => setPickerOpen(false)} lockers={lockers || []} onSelect={(point) => { setLocker(point); setPickerOpen(false); }} />
       </>}
     </Stack> : <>
-      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>Street address</FormLabel><Input name="address" value={displayedAddress.address} onChange={update} placeholder="Street and house number" focusBorderColor="purple.500" /></FormControl>
+      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.streetAddress}</FormLabel><Input name="address" value={displayedAddress.address} onChange={update} placeholder={ui.streetAndHouseNumber} focusBorderColor="purple.500" /></FormControl>
       <Flex gap="4" direction={{ base: "column", sm: "row" }}>
-        <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>Postal code</FormLabel><Input name="postalCode" value={displayedAddress.postalCode} onChange={update} placeholder="Postal code" focusBorderColor="purple.500" /></FormControl>
-        <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>City</FormLabel><Input name="city" value={displayedAddress.city} onChange={update} placeholder="City" focusBorderColor="purple.500" /></FormControl>
+        <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.postalCode}</FormLabel><Input name="postalCode" value={displayedAddress.postalCode} onChange={update} placeholder={ui.postalCode} focusBorderColor="purple.500" /></FormControl>
+        <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.city}</FormLabel><Input name="city" value={displayedAddress.city} onChange={update} placeholder={ui.city} focusBorderColor="purple.500" /></FormControl>
       </Flex>
-      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>Country</FormLabel><Input name="country" value={displayedAddress.country} onChange={update} placeholder="Country code (HU)" maxLength={2} focusBorderColor="purple.500" /></FormControl>
+      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.country}</FormLabel><Input name="country" value={displayedAddress.country} onChange={update} placeholder={ui.countryCodeHu} maxLength={2} focusBorderColor="purple.500" /></FormControl>
     </>}
   </Stack>;
 };

@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Box,
   Button,
@@ -26,6 +28,7 @@ import { FaUser } from "react-icons/fa";
 
 //TODO: redefine password length
 const LoginScreen = () => {
+  const { messages: { ui } } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
@@ -46,21 +49,21 @@ const LoginScreen = () => {
         navigate(redirect);
       }
       toast({
-        description: "Login succsessful",
+        description: ui.signedInSuccessfully,
         status: "success",
         isClosable: true,
       });
     }
-  }, [userInfo, redirect, error, navigate, toast, location.state]);
+  }, [userInfo, redirect, error, navigate, toast, location.state, ui]);
 
   return (
     <Formik
       initialValues={{ email: "", password: "" }}
       validationSchema={Yup.object({
-        email: Yup.string().email("Invalid email").required("An email address is required."),
+        email: Yup.string().email("invalidEmail").required("anEmailAddressIsRequired"),
         password: Yup.string()
-          .min(1, "Password is to short - must contain at least 1 character.")
-          .required("Password is required"),
+          .min(1, "passwordMustHaveAtLeast1Character")
+          .required("passwordIsRequired"),
       })}
       onSubmit={(values) => {
         dispatch(login(values.email, values.password));
@@ -72,11 +75,11 @@ const LoginScreen = () => {
           <Stack spacing="8">
             <Stack spacing="6">
               <Stack spacing={{ base: "2", md: "3" }} textAlign="center">
-                <Heading size={headingBR}>Login to your account</Heading>
+                <Heading size={headingBR}>{ui.loginToYourAccount}</Heading>
                 <HStack spacing="1" justify="center">
-                  <Text color="muted">Don't have an account?</Text>
+                  <Text color="muted">{ui.donTHaveAnAccount}</Text>
                   <Button as={ReactLink} to="/registration" variant="link" colorScheme="purple">
-                    Sign up
+                    {ui.signUp}
                   </Button>
                 </HStack>
                 <div
@@ -106,24 +109,24 @@ const LoginScreen = () => {
                     textAlign="center"
                   >
                     <AlertIcon />
-                    <AlertTitle>Upps! We are sorry!</AlertTitle>
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertTitle>{ui.somethingWentWrong}</AlertTitle>
+                    <AlertDescription>{localizeUiError(error, ui, ui.couldNotSignInCheckYourEmail)}</AlertDescription>
                   </Alert>
                 )}
                 <Stack spacing="5">
                   <FormControl>
-                    <TextField type="text" name="email" placeholder="you@example.com" label="Email" />
+                    <TextField type="text" name="email" placeholder="you@example.com" label={ui.email} />
                     <PasswordTextField
                       type="password"
                       name="password"
-                      placeholder="your password"
-                      label="Password"
+                      placeholder={ui.yourPassword}
+                      label={ui.password}
                     />
                   </FormControl>
                 </Stack>
                 <Stack spacing="6">
                   <Button colorScheme="purple" size="lg" fontSize="md" isLoading={loading} type="submit">
-                    Sign in
+                    {ui.signIn}
                   </Button>
                 </Stack>
               </Stack>

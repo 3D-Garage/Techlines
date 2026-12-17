@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Flex,
   Heading,
@@ -14,11 +16,14 @@ import {
 import { useSelector } from "react-redux";
 import { Link as ReactLink } from "react-router-dom";
 import { PhoneIcon, EmailIcon, ChatIcon } from "@chakra-ui/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CheckoutItem from "./CheckoutItem";
 import PayPalButton from "./PayPalButton";
 import { normalizeRecipientPhone } from "../utils/shipping";
 const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
+  const { messages: { ui } } = useLocale();
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
   const colorMode = mode("gray.600", "gray.400");
   const cartItems = useSelector((state) => state.cart);
   const { cart, shippingMethod } = cartItems;
@@ -85,7 +90,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
         if (isMounted) {
           setQuoteError(quoteError?.message || "Unable to calculate the latest order totals.");
           toast({
-            description: quoteError?.message || "Unable to calculate the latest order totals.",
+            description: localizeUiError(quoteError?.message, uiRef.current, uiRef.current.unableToCalculateTheLatestOrderTotals),
             status: "error",
             duration: 5000,
             isClosable: true,
@@ -102,23 +107,23 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
 
   return (
     <Stack spacing="8" rounded="xl" padding="8" width="full">
-      <Heading size="md">Order Summary</Heading>
+      <Heading size="md">{ui.orderSummary}</Heading>
       {!locked && quoteChange && !quoteChange.accepted && <Alert status="warning"><AlertIcon /><Box>
-        <Text>Az ajánlat összege megváltozott.</Text>
-        <Text>Korábbi végösszeg: {Number(quoteChange.previousTotal).toLocaleString("hu-HU")} Ft</Text>
-        <Text>Új végösszeg: {Number(quoteChange.quote.total).toLocaleString("hu-HU")} Ft</Text>
-        <Button mt="2" onClick={checkout.acceptQuote}>Új összeg elfogadása</Button>
+        <Text>{ui.theQuoteAmountHasChanged}</Text>
+        <Text>{ui.previousTotal} {Number(quoteChange.previousTotal).toLocaleString("hu-HU")} Ft</Text>
+        <Text>{ui.newTotal} {Number(quoteChange.quote.total).toLocaleString("hu-HU")} Ft</Text>
+        <Button mt="2" onClick={checkout.acceptQuote}>{ui.acceptNewTotal}</Button>
       </Box></Alert>}
-      {!locked && quoteError && <Alert status="error"><AlertIcon /><Box><Text>{quoteError}</Text><Button size="sm" onClick={() => setQuoteRetry((value) => value + 1)}>Árajánlat újratöltése</Button></Box></Alert>}
-      {locked && <Text>This summary shows the saved payment. Other cart items and additional quantities remain in your cart.</Text>}
+      {!locked && quoteError && <Alert status="error"><AlertIcon /><Box><Text>{localizeUiError(quoteError, ui, ui.unableToCalculateTheLatestOrderTotals)}</Text><Button size="sm" onClick={() => setQuoteRetry((value) => value + 1)}>{ui.reloadQuote}</Button></Box></Alert>}
+      {locked && <Text>{ui.thisSummaryShowsTheSavedPaymentOther}</Text>}
       {displayedItems.map((item) => (
         <CheckoutItem key={item.id} cartItem={item} readOnly={locked} />
       ))}
-      {!displayedQuote && <Text>{locked ? "Loading saved payment details..." : "Árajánlat betöltése..."}</Text>}
+      {!displayedQuote && <Text>{locked ? ui.loadingSavedPaymentDetails : ui.loadingQuote}</Text>}
       {displayedQuote && <Stack spacing="6">
         <Flex justify="space-between">
           <Text fontWeight="medium" color={colorMode}>
-            Subtotal
+            {ui.subtotal}
           </Text>
           <Text fontWeight="medium" color={colorMode}>
             {Number(displayedQuote.subtotal || 0).toLocaleString("hu-HU")} Ft
@@ -126,12 +131,12 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
         </Flex>
         <Flex justify="space-between">
           <Text fontWeight="medium" color={colorMode}>
-            Shipping
+            {ui.shipping}
           </Text>
           <Text fontWeight="medium" color={colorMode}>
             {displayedQuote.shippingPrice === 0 ? (
               <Badge rounded="full" px="2" fontSize="0.8em" colorScheme="green">
-                Free
+                {ui.free}
               </Badge>
             ) : (
               `${Number(displayedQuote.shippingPrice || 0).toLocaleString("hu-HU")} Ft`
@@ -140,7 +145,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
         </Flex>
         <Flex justify="space-between">
           <Text fontWeight="semibold" fontSize="lg">
-            Total
+            {ui.total}
           </Text>
           <Text fontSize="xl" fontWeight="extrabold">
             {Number(displayedQuote.total || 0).toLocaleString("hu-HU")} Ft
@@ -149,12 +154,12 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
       </Stack>}
       <Stack>
         {active && <Alert status={active.status === "REVIEW" ? "warning" : "info"}><AlertIcon /><Box>
-          <Text>{pending ? "A fizetés ellenőrzése folyamatban. A kosár megmarad; ne indíts új fizetést." : active.status === "READY" ? "Folytasd a már előkészített PayPal-fizetést." : "A fizetés sikertelen vagy az ajánlat lejárt."}</Text>
-          {active.shippingAddress && <Text>Szállítás: {active.shippingAddress.address}, {active.shippingAddress.postalCode} {active.shippingAddress.city}, {active.shippingAddress.country}</Text>}
-          {active.total && <Text>Rögzített összeg: {active.total.toLocaleString("hu-HU")} Ft</Text>}
+          <Text>{pending ? ui.weAreVerifyingThePaymentYourCart : active.status === "READY" ? ui.resumeThePaypalPaymentYouAlreadyStarted : ui.thePaymentFailedOrTheQuoteExpired}</Text>
+          {active.shippingAddress && <Text>{ui.shipping2} {active.shippingAddress.address}, {active.shippingAddress.postalCode} {active.shippingAddress.city}, {active.shippingAddress.country}</Text>}
+          {active.total && <Text>{ui.savedTotal} {active.total.toLocaleString("hu-HU")} Ft</Text>}
         </Box></Alert>}
-        {active?.status === "READY" && <Button isLoading={checkout.cancelling} loadingText="Megszakítás ellenőrzése" onClick={() => checkout.cancel()}>Rendelés módosítása</Button>}
-        {active && ["FAILED", "EXPIRED"].includes(active.status) && <Button onClick={checkout.reset}>Új fizetés előkészítése</Button>}
+        {active?.status === "READY" && <Button isLoading={checkout.cancelling} loadingText={ui.verifyingCancellation} onClick={() => checkout.cancel()}>{ui.editOrder}</Button>}
+        {active && ["FAILED", "EXPIRED"].includes(active.status) && <Button onClick={checkout.reset}>{ui.startANewPayment}</Button>}
         <Box display={!pending && (!active || active.status === "READY") ? "block" : "none"}>
           <PayPalButton
             total={() => displayedQuote?.total || 0}
@@ -173,27 +178,27 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
         </Box>
       </Stack>
       <Box align="center">
-        <Text fontSize="sm">Have questions? or need help to complete your order?</Text>
+        <Text fontSize="sm">{ui.questionsOrNeedHelpCompletingYourOrder}</Text>
         <Flex justifyContent="center" color={mode("purple.500", "purple.100")}>
           <Flex align="center">
             <ChatIcon />
-            <Text m="2">Live Chat</Text>
+            <Text m="2">{ui.liveChat}</Text>
           </Flex>
           <Flex align="center">
             <PhoneIcon />
-            <Text m="2">Phone</Text>
+            <Text m="2">{ui.phone}</Text>
           </Flex>
           <Flex align="center">
             <EmailIcon />
-            <Text m="2">Email</Text>
+            <Text m="2">{ui.email}</Text>
           </Flex>
         </Flex>
       </Box>
       <Divider bg={mode("gray.400", "gray.800")} />
       <Flex justifyContent="center" my="6" fontWeight="semibold">
-        <p>or</p>
+        <p>{ui.or}</p>
         <Link as={ReactLink} to="/products" ml="1">
-          Continue Shopping
+          {ui.continueShopping}
         </Link>
       </Flex>
     </Stack>

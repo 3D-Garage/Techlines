@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError, formatUi } from "../i18n/ui";
 import {
   Alert, AlertDescription, AlertIcon, AlertTitle, Box, Button, Container, FormControl,
   FormErrorMessage, FormHelperText, FormLabel, Heading, Input, SimpleGrid, Stack, Text, Textarea,
@@ -7,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { customOrderError, emptyCustomOrder, formatFileSize, validateCustomOrder } from "../utils/customOrders";
 
 const CustomOrderScreen = () => {
+  const { messages: { ui }, locale } = useLocale();
   const [form, setForm] = useState({ ...emptyCustomOrder });
   const [file, setFile] = useState(null);
   const [config, setConfig] = useState(null);
@@ -74,81 +77,81 @@ const CustomOrderScreen = () => {
 
   return (
     <Container maxW="3xl" py={{ base: 8, md: 12 }} minH="80vh">
-      <Heading size="lg" mb="3">Egyedi megrendelés</Heading>
-      <Text mb="8">Mondd el, mit szeretnél 3D-ben kinyomtatni. A részletek áttekintése után felvesszük veled a kapcsolatot az árajánlattal.</Text>
+      <Heading size="lg" mb="3">{ui.customOrder}</Heading>
+      <Text mb="8">{ui.tellUsWhatYouWouldLikeTo}</Text>
       {result ? (
         <Stack spacing="6">
           <Alert status="success" alignItems="flex-start" ref={feedbackRef} tabIndex={-1}>
             <AlertIcon />
             <Box>
-              <AlertTitle>Kérésedet sikeresen rögzítettük.</AlertTitle>
-              <AlertDescription>Kérésazonosító: <Text as="strong" wordBreak="break-all">{result._id}</Text><br />Őrizd meg az azonosítót. Hamarosan jelentkezünk a megadott elérhetőségen.</AlertDescription>
+              <AlertTitle>{ui.yourRequestHasBeenReceived}</AlertTitle>
+              <AlertDescription>{ui.requestId} <Text as="strong" wordBreak="break-all">{result._id}</Text><br />{ui.keepThisIdWeWillContactYou}</AlertDescription>
             </Box>
           </Alert>
           <Button alignSelf="start" variant="outline" colorScheme="purple" onClick={() => {
             setResult(null); setForm({ ...emptyCustomOrder }); setFile(null); setErrors({});
-          }}>Új kérés indítása</Button>
+          }}>{ui.startANewRequest}</Button>
         </Stack>
       ) : (
         <Stack as="form" noValidate onSubmit={submit} spacing="6">
-          {error && <Alert status="error" ref={feedbackRef} tabIndex={-1}><AlertIcon /><AlertDescription>{error}</AlertDescription></Alert>}
+          {error && <Alert status="error" ref={feedbackRef} tabIndex={-1}><AlertIcon /><AlertDescription>{localizeUiError(error, ui, ui.weCouldNotConfirmSubmissionPleaseTry)}</AlertDescription></Alert>}
           <Box as="fieldset" disabled={submitting} border="0" p="0" m="0" minW="0">
             <Stack spacing="6">
-              <Heading as="h2" size="md">Kapcsolattartási adatok</Heading>
+              <Heading as="h2" size="md">{ui.contactDetails}</Heading>
               <FormControl isRequired isInvalid={Boolean(errors.customerName)}>
-                <FormLabel htmlFor="customerName">Név</FormLabel>
+                <FormLabel htmlFor="customerName">{ui.name}</FormLabel>
                 <Input id="customerName" name="customerName" autoComplete="name" maxLength={120} value={form.customerName} onChange={updateField} focusBorderColor="purple.500" />
-                <FormErrorMessage>{errors.customerName}</FormErrorMessage>
+                <FormErrorMessage>{errors.customerName && localizeUiError(errors.customerName, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
               </FormControl>
               <SimpleGrid columns={{ base: 1, md: 2 }} spacing="6">
                 <FormControl isRequired isInvalid={Boolean(errors.customerEmail)}>
-                  <FormLabel htmlFor="customerEmail">E-mail-cím</FormLabel>
+                  <FormLabel htmlFor="customerEmail">{ui.emailAddress}</FormLabel>
                   <Input id="customerEmail" name="customerEmail" type="email" autoComplete="email" maxLength={254} value={form.customerEmail} onChange={updateField} focusBorderColor="purple.500" />
-                  <FormErrorMessage>{errors.customerEmail}</FormErrorMessage>
+                  <FormErrorMessage>{errors.customerEmail && localizeUiError(errors.customerEmail, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
                 </FormControl>
                 <FormControl isRequired isInvalid={Boolean(errors.customerPhone)}>
-                  <FormLabel htmlFor="customerPhone">Telefonszám</FormLabel>
+                  <FormLabel htmlFor="customerPhone">{ui.phoneNumber}</FormLabel>
                   <Input id="customerPhone" name="customerPhone" type="tel" autoComplete="tel" placeholder="+36 30 123 4567" maxLength={40} value={form.customerPhone} onChange={updateField} focusBorderColor="purple.500" />
-                  <FormErrorMessage>{errors.customerPhone}</FormErrorMessage>
+                  <FormErrorMessage>{errors.customerPhone && localizeUiError(errors.customerPhone, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
                 </FormControl>
               </SimpleGrid>
-              <Heading as="h2" size="md" pt="2">A nyomtatás részletei</Heading>
-              <Text>Legalább egy leírást vagy egy modellfájlt adj meg. A többi részlet kitöltése nem kötelező.</Text>
+              <Heading as="h2" size="md" pt="2">{ui.printDetails}</Heading>
+              <Text>{ui.provideADescriptionOrAModelFile}</Text>
               <FormControl isInvalid={Boolean(errors.description)}>
-                <FormLabel htmlFor="description">Projekt leírása</FormLabel>
-                <Textarea id="description" name="description" rows={6} maxLength={10000} placeholder="Mit szeretnél nyomtatni, és mire használnád? Szín, felület, határidő vagy egyéb fontos szempont…" value={form.description} onChange={updateField} focusBorderColor="purple.500" />
-                <FormErrorMessage>{errors.description}</FormErrorMessage>
+                <FormLabel htmlFor="description">{ui.projectDescription}</FormLabel>
+                <Textarea id="description" name="description" rows={6} maxLength={10000} placeholder={ui.whatWouldYouLikeToPrintAnd} value={form.description} onChange={updateField} focusBorderColor="purple.500" />
+                <FormErrorMessage>{errors.description && localizeUiError(errors.description, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
               </FormControl>
-              {configError && <Alert status="warning" alignItems="flex-start"><AlertIcon /><Box><Text>A feltöltési beállítások nem tölthetők be. Leírással fájl nélkül is elküldheted a kérésed.</Text><Button size="sm" mt="2" onClick={() => setConfigAttempt((current) => current + 1)}>Beállítások újratöltése</Button></Box></Alert>}
+              {configError && <Alert status="warning" alignItems="flex-start"><AlertIcon /><Box><Text>{ui.uploadSettingsCouldNotBeLoadedYou}</Text><Button size="sm" mt="2" onClick={() => setConfigAttempt((current) => current + 1)}>{ui.reloadSettings}</Button></Box></Alert>}
               <FormControl isInvalid={Boolean(errors.modelFile)} isDisabled={!config}>
-                <FormLabel htmlFor="modelFile">3D modellfájl</FormLabel>
+                <FormLabel htmlFor="modelFile">{ui.text3dModelFile}</FormLabel>
                 <Input id="modelFile" name="modelFile" type="file" ref={fileInputRef} accept={(config?.supportedExtensions || [".stl", ".obj", ".step", ".stp"]).join(",")} p="1" h="auto" onChange={(event) => {
                   setFile(event.target.files?.[0] || null);
                   setErrors((current) => ({ ...current, modelFile: undefined, description: undefined }));
                 }} />
-                <FormHelperText>{config ? `${config.supportedExtensions.join(", ").toUpperCase()} · Legfeljebb ${formatFileSize(config.maxFileSizeBytes)} · Egy fájl csatolható.` : configError ? "Feltöltés jelenleg nem érhető el." : "Feltöltési beállítások betöltése…"}</FormHelperText>
-                <FormErrorMessage>{errors.modelFile}</FormErrorMessage>
-                {file && <Button size="sm" variant="ghost" mt="2" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; setErrors((current) => ({ ...current, modelFile: undefined })); }}>Csatolmány eltávolítása</Button>}
+                <FormHelperText>{config ? formatUi(ui.typesUpToSizeOneFileAllowed, {types: config.supportedExtensions.join(", ").toUpperCase(), size: formatFileSize(config.maxFileSizeBytes, locale)}) : configError ? ui.uploadIsCurrentlyUnavailable : ui.loadingUploadSettings}</FormHelperText>
+                <FormErrorMessage>{errors.modelFile && localizeUiError(errors.modelFile, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
+                {file && <Button size="sm" variant="ghost" mt="2" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; setErrors((current) => ({ ...current, modelFile: undefined })); }}>{ui.removeAttachment}</Button>}
               </FormControl>
               <SimpleGrid columns={{ base: 1, md: 2 }} spacing="6">
                 <FormControl isInvalid={Boolean(errors.material)}>
-                  <FormLabel htmlFor="material">Anyag (nem kötelező)</FormLabel>
-                  <Input id="material" name="material" maxLength={120} placeholder="Pl. PLA, PETG, ABS" value={form.material} onChange={updateField} focusBorderColor="purple.500" />
-                  <FormErrorMessage>{errors.material}</FormErrorMessage>
+                  <FormLabel htmlFor="material">{ui.materialOptional}</FormLabel>
+                  <Input id="material" name="material" maxLength={120} placeholder={ui.eGPlaPetgAbs} value={form.material} onChange={updateField} focusBorderColor="purple.500" />
+                  <FormErrorMessage>{errors.material && localizeUiError(errors.material, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
                 </FormControl>
                 <FormControl isInvalid={Boolean(errors.dimensions)}>
-                  <FormLabel htmlFor="dimensions">Méretek (nem kötelező)</FormLabel>
-                  <Input id="dimensions" name="dimensions" maxLength={200} placeholder="Pl. 100 × 50 × 25 mm" value={form.dimensions} onChange={updateField} focusBorderColor="purple.500" />
-                  <FormErrorMessage>{errors.dimensions}</FormErrorMessage>
+                  <FormLabel htmlFor="dimensions">{ui.dimensionsOptional}</FormLabel>
+                  <Input id="dimensions" name="dimensions" maxLength={200} placeholder={ui.eG1005025Mm} value={form.dimensions} onChange={updateField} focusBorderColor="purple.500" />
+                  <FormErrorMessage>{errors.dimensions && localizeUiError(errors.dimensions, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
                 </FormControl>
               </SimpleGrid>
               <FormControl isInvalid={Boolean(errors.quantity)} maxW="xs">
-                <FormLabel htmlFor="quantity">Darabszám (nem kötelező)</FormLabel>
+                <FormLabel htmlFor="quantity">{ui.quantityOptional}</FormLabel>
                 <Input id="quantity" name="quantity" type="number" min={1} max={10000} step={1} value={form.quantity} onChange={updateField} focusBorderColor="purple.500" />
-                <FormErrorMessage>{errors.quantity}</FormErrorMessage>
+                <FormErrorMessage>{errors.quantity && localizeUiError(errors.quantity, ui, ui.checkTheHighlightedField)}</FormErrorMessage>
               </FormControl>
-              <Text fontSize="sm">A kérés elküldése után egyedi árajánlatot készítünk. Ezen az oldalon nincs fizetés.</Text>
-              <Button colorScheme="purple" size="lg" type="submit" isLoading={submitting} loadingText="Kérés küldése…">Kérés elküldése</Button>
+              <Text fontSize="sm">{ui.weWillPrepareAPersonalisedQuoteAfter}</Text>
+              <Button colorScheme="purple" size="lg" type="submit" isLoading={submitting} loadingText={ui.submittingRequest}>{ui.submitRequest}</Button>
             </Stack>
           </Box>
         </Stack>

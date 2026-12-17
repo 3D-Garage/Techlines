@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Box,
   Flex,
@@ -19,6 +21,7 @@ import CartItem from "../components/CartItem";
 import CartOrderSummary from "../components/CartOrderSummary";
 
 const CartScreen = () => {
+  const { messages: { ui } } = useLocale();
   const cartInfo = useSelector((state) => state.cart);
   const { loading, error, cart } = cartInfo;
   return (
@@ -30,16 +33,16 @@ const CartScreen = () => {
       ) : error ? (
         <Alert status="error">
           <AlertIcon />
-          <AlertTitle>Oops! Something went wrong!</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>{ui.oopsSomethingWentWrong}</AlertTitle>
+          <AlertDescription>{localizeUiError(error, ui, ui.couldNotUpdateYourCart)}</AlertDescription>
         </Alert>
       ) : cart.length <= 0 ? (
         <Alert status="warning">
           <AlertIcon />
-          <AlertTitle>Your cart is empty.</AlertTitle>
+          <AlertTitle>{ui.yourCartIsEmpty}</AlertTitle>
           <AlertDescription>
             <Link as={ReactLink} to="/products">
-              Click here to see our products.
+              {ui.clickHereToSeeOurProducts}
             </Link>
           </AlertDescription>
         </Alert>
@@ -57,7 +60,7 @@ const CartScreen = () => {
           >
             <Stack spacing={{ base: "8", md: "10" }} flex="2">
               <Heading fontSize="2xl" fontWeight="extrabold">
-                Shopping Cart
+                {ui.shoppingCart}
               </Heading>
               <Stack spacing="6">
                 {cart.map((cartItem) => (
@@ -68,9 +71,9 @@ const CartScreen = () => {
             <Flex direction="column" align="center" flex="1">
               <CartOrderSummary />
               <HStack mt="6" fontWeight="semibold">
-                <p>or</p>
+                <p>{ui.or}</p>
                 <Link as={ReactLink} to="/products" color={mode("purple.500", "purple.200")}>
-                  Continue Shopping
+                  {ui.continueShopping}
                 </Link>
               </HStack>
             </Flex>

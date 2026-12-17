@@ -20,7 +20,7 @@ test("Your Orders fits all order columns within a portrait print page", async ({
   }] }));
   await page.goto("/your-orders");
 
-  const printButton = page.getByRole("button", { name: "Print", exact: true });
+  const printButton = page.getByRole("button", { name: "Nyomtatás", exact: true });
   await printButton.click();
   await expect(page.locator("html")).toHaveAttribute("data-print-requested", "true");
 
@@ -28,7 +28,7 @@ test("Your Orders fits all order columns within a portrait print page", async ({
   const table = page.getByRole("table");
   await expect(table.getByRole("columnheader")).toHaveCount(6);
   await expect(table.getByText("6000 Kecskemét, Nagykőrösi utca 18.")).toBeVisible();
-  await expect(table.getByText("Processing")).toBeVisible();
+  await expect(table.getByText("Feldolgozás alatt")).toBeVisible();
   await expect(printButton).toBeHidden();
 
   const { right } = await table.evaluate((element) => element.getBoundingClientRect().toJSON());

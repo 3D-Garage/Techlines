@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import {
   Box,
   Button,
@@ -25,6 +27,7 @@ import { register } from "../redux/actions/userActions";
 import { FaUserPlus } from "react-icons/fa";
 
 const RegistraionScreen = () => {
+  const { messages: { ui } } = useLocale();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.user);
@@ -38,26 +41,26 @@ const RegistraionScreen = () => {
     if (userInfo) {
       navigate(redirect);
       toast({
-        description: "Account created. Welcome aboard",
+        description: ui.accountCreatedWelcomeAboard,
         status: "success",
         isClosable: true,
       });
     }
-  }, [userInfo, redirect, error, navigate, toast]);
+  }, [userInfo, redirect, error, navigate, toast, ui]);
 
   return (
     <Formik
       initialValues={{ email: "", password: "", name: "" }}
       validationSchema={Yup.object({
-        name: Yup.string().required("A name is required."),
-        email: Yup.string().email("Invalid email").required("An email address is required."),
+        name: Yup.string().required("aNameIsRequired"),
+        email: Yup.string().email("invalidEmail").required("anEmailAddressIsRequired"),
         password: Yup.string()
-          .min(1, "Password is to short - must contain at least 1 character.")
-          .required("Password is required"),
+          .min(1, "passwordMustHaveAtLeast1Character")
+          .required("passwordIsRequired"),
         confirmPassword: Yup.string()
-          .min(1, "Password is to short - must contain at least 1 character.")
-          .required("Password is required")
-          .oneOf([Yup.ref("password"), null], "Passwords must match."),
+          .min(1, "passwordMustHaveAtLeast1Character")
+          .required("passwordIsRequired")
+          .oneOf([Yup.ref("password"), null], "passwordsMustMatch"),
       })}
       onSubmit={(values) => {
         dispatch(register(values.name, values.email, values.password));
@@ -69,12 +72,12 @@ const RegistraionScreen = () => {
           <Stack spacing="8">
             <Stack spacing="6">
               <Stack spacing={{ base: "2", md: "3" }} textAlign="center">
-                <Heading size={headingBR}>Create an account</Heading>
+                <Heading size={headingBR}>{ui.createAnAccount}</Heading>
 
                 <HStack spacing="1" justify="center">
-                  <Text color="muted">Already a user?</Text>
+                  <Text color="muted">{ui.alreadyAUser}</Text>
                   <Button as={ReactLink} to="/login" variant="link" colorScheme="purple">
-                    Sign in
+                    {ui.signIn}
                   </Button>
                 </HStack>
                 <div
@@ -104,8 +107,8 @@ const RegistraionScreen = () => {
                     textAlign="center"
                   >
                     <AlertIcon />
-                    <AlertTitle>Upps! We are sorry!</AlertTitle>
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertTitle>{ui.somethingWentWrong}</AlertTitle>
+                    <AlertDescription>{localizeUiError(error, ui, ui.couldNotCreateYourAccount)}</AlertDescription>
                   </Alert>
                 )}
                 <Stack spacing="5">
@@ -113,28 +116,28 @@ const RegistraionScreen = () => {
                     <TextField
                       type="text"
                       name="name"
-                      placeholder="Your first and last name"
-                      label="Full name"
+                      placeholder={ui.yourFirstAndLastName}
+                      label={ui.fullName}
                     />
 
-                    <TextField type="text" name="email" placeholder="you@example.com" label="Email" />
+                    <TextField type="text" name="email" placeholder="you@example.com" label={ui.email} />
                     <PasswordTextField
                       type="password"
                       name="password"
-                      placeholder="Your password"
-                      label="Password"
+                      placeholder={ui.yourPassword2}
+                      label={ui.password}
                     />
                     <PasswordTextField
                       type="password"
                       name="confirmPassword"
-                      placeholder="Confirm your password"
-                      label="Confirm your password"
+                      placeholder={ui.confirmYourPassword2}
+                      label={ui.confirmYourPassword2}
                     />
                   </FormControl>
                 </Stack>
                 <Stack spacing="6">
                   <Button colorScheme="purple" size="lg" fontSize="md" isLoading={loading} type="submit">
-                    Sign up
+                    {ui.signUp}
                   </Button>
                 </Stack>
               </Stack>

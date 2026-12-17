@@ -68,7 +68,7 @@ test("loaded iframe with broken internal content keeps help, reload and close av
   act(() => window.dispatchEvent(new MessageEvent("message", { origin: FOXPOST_WIDGET_ORIGIN, source: initialSource, data: JSON.stringify({ place_id: 123 }) })));
   expect(onSelect).not.toHaveBeenCalled();
   expect(replacement).not.toBe(initialFrame);
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bezárás" }));
   expect(onClose).toHaveBeenCalled();
   view.unmount();
   jest.useRealTimers();

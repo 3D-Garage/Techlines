@@ -321,6 +321,27 @@ test("failed checkout persistence rolls back its request decision and permits a 
   assert.equal(createCalls, 1);
 });
 
+test("shipping address errors retain their field code on checkout retries", async () => {
+  const invalidAddresses = [
+    [{ ...address, city: "" }, "INVALID_SHIPPING_ADDRESS"],
+    [{ ...address, country: "ZZ" }, "INVALID_SHIPPING_COUNTRY"],
+    [{ ...address, postalCode: "111" }, "INVALID_SHIPPING_POSTAL_CODE"],
+  ];
+  for (const [shippingAddress, code] of invalidAddresses) {
+    const requestId = `address-${code.toLowerCase()}`;
+    const rejected = await api("/api/paypal/create-order", { body: input({ requestId, shippingAddress }) });
+    assert.equal(rejected.status, 400);
+    assert.equal(rejected.data.code, code);
+    assert.equal(rejected.data.creationRejected, true);
+
+    const replay = await api("/api/paypal/create-order", { body: input({ requestId }) });
+    assert.deepEqual(replay, rejected);
+  }
+  assert.equal(await CheckoutAttempt.countDocuments(), 0);
+  assert.equal(createCalls, 0);
+  assert.equal((await create({ requestId: "address-corrected" })).status, "READY");
+});
+
 for (const expectedTotal of [undefined, null, "2490", 2490.5, 0, -1]) test(`new checkout rejects invalid expectedTotal ${expectedTotal}`, async () => {
   const result = await api("/api/paypal/create-order", { body: input({ expectedTotal }) });
   assert.equal(result.status, 400);

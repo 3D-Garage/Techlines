@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import { Alert, AlertIcon, Box, Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalHeader, ModalOverlay, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -5,6 +7,7 @@ export const FOXPOST_WIDGET_URL = "https://cdn.foxpost.hu/apt-finder/v1/app/";
 export const FOXPOST_WIDGET_ORIGIN = "https://cdn.foxpost.hu";
 
 export default function FoxpostLockerPicker({ isOpen, onClose, lockers, onSelect }) {
+  const { messages: { ui } } = useLocale();
   const frame = useRef(null);
   const selection = useRef({ lockers, onSelect });
   selection.current = { lockers, onSelect };
@@ -31,14 +34,14 @@ export default function FoxpostLockerPicker({ isOpen, onClose, lockers, onSelect
   }, [isOpen, version]);
   return <Modal isOpen={isOpen} onClose={onClose} size="6xl" scrollBehavior="inside">
     <ModalOverlay /><ModalContent mx={{ base: 2, md: 6 }} my={{ base: 3, md: 8 }} maxH="95dvh">
-      <ModalHeader>FOXPOST automata választása</ModalHeader><ModalCloseButton />
+      <ModalHeader>{ui.selectAFoxpostLocker}</ModalHeader><ModalCloseButton aria-label={ui.close} />
       <ModalBody pb="5"><Stack spacing="3">
-        <Text>Csak magyarországi FOXPOST A-BOX és FOXPOST Z-BOX választható. Packeta partnerpont nem választható.</Text>
-        {error && <Alert status="error"><AlertIcon />{error}</Alert>}
-        {!loaded && !error && <Spinner aria-label="FOXPOST választó betöltése" />}
-        <Button alignSelf="start" size="sm" onClick={() => setVersion((value) => value + 1)}>Választó újratöltése</Button>
-        <Text fontSize="sm">Ha a térkép vagy a lista nem működik, töltsd újra a választót. Az ablak bezárása után másik szállítási módot is választhatsz.</Text>
-        <Box as="iframe" ref={frame} key={version} src={FOXPOST_WIDGET_URL} title="FOXPOST térképes és listás automataválasztó" width="100%" height={{ base: "65dvh", md: "650px" }} minH="350px" border="0" onLoad={() => { clearTimeout(loadTimer.current); setLoaded(true); }} onError={() => setError("A FOXPOST választó nem tölthető be. Próbáld újra.")} />
+        <Text>{ui.onlyFoxpostABoxAndZBox}</Text>
+        {error && <Alert status="error"><AlertIcon />{localizeUiError(error, ui, ui.theFoxpostPickerCouldNotLoadTry)}</Alert>}
+        {!loaded && !error && <Spinner aria-label={ui.loadingFoxpostPicker} />}
+        <Button alignSelf="start" size="sm" onClick={() => setVersion((value) => value + 1)}>{ui.reloadPicker}</Button>
+        <Text fontSize="sm">{ui.ifTheMapOrListDoesNot}</Text>
+        <Box as="iframe" ref={frame} key={version} src={FOXPOST_WIDGET_URL} title={ui.foxpostLockerMapAndList} width="100%" height={{ base: "65dvh", md: "650px" }} minH="350px" border="0" onLoad={() => { clearTimeout(loadTimer.current); setLoaded(true); }} onError={() => setError("A FOXPOST választó nem tölthető be. Próbáld újra.")} />
       </Stack></ModalBody>
     </ModalContent>
   </Modal>;

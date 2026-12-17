@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/LocaleProvider";
+import { localizeUiError } from "../i18n/ui";
 import { PayPalScriptProvider, PayPalButtons, usePayPalScriptReducer } from "@paypal/react-paypal-js";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertIcon, Box, Spinner, useColorModeValue as mode } from "@chakra-ui/react";
@@ -21,7 +23,7 @@ const ButtonWrapper = ({
   // The SDK keeps callbacks from its initial render. Read the latest form values.
   const values = useRef();
   const numericTotal = Number(typeof total === "function" ? total() : total || 0);
-  values.current = { cart, shippingMethod, shippingAddress, foxpostLockerId, recipientPhone, checkout, recovery, disabled, expectedTotal: Math.round(numericTotal) };
+  values.current = { cart, shippingMethod, shippingAddress, foxpostLockerId, recipientPhone, checkout, recovery, disabled, onPaymentError, expectedTotal: Math.round(numericTotal) };
 
   return (
     <>
@@ -42,7 +44,7 @@ const ButtonWrapper = ({
                 ...(current.shippingMethod === "foxpost" ? { foxpostLockerId: current.foxpostLockerId, recipientPhone: current.recipientPhone } : { shippingAddress: current.shippingAddress }),
             }, current.recovery);
           } catch (e) {
-            onPaymentError(e);
+            values.current.onPaymentError(e);
             throw e;
           }
         }}
@@ -50,12 +52,12 @@ const ButtonWrapper = ({
           try {
             await values.current.checkout.approve(data.orderID);
           } catch (e) {
-            onPaymentError(e);
+            values.current.onPaymentError(e);
           }
         }}
         onCancel={async (data) => { await values.current.checkout.cancel(data.orderID); }}
         onError={(err) => {
-          onPaymentError(err);
+          values.current.onPaymentError(err);
         }}
       />
     </>
@@ -63,6 +65,7 @@ const ButtonWrapper = ({
 };
 
 const PayPalButton = ({ total, onPaymentError, cart, shippingMethod, shippingAddress, foxpostLockerId, recipientPhone, disabled, checkout, recovery }) => {
+  const { messages: { ui } } = useLocale();
   const [clientId, setClientId] = useState("");
   const [loadError, setLoadError] = useState("");
   const borderColor = mode("gray.200", "gray.700");
@@ -86,7 +89,7 @@ const PayPalButton = ({ total, onPaymentError, cart, shippingMethod, shippingAdd
     return (
       <Alert status="error" rounded="md">
         <AlertIcon />
-        {loadError}
+        {localizeUiError(loadError, ui, ui.paypalIsUnavailable)}
       </Alert>
     );
   if (!clientId) return <Spinner color="purple.500" alignSelf="center" />;

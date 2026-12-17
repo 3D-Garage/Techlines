@@ -37,8 +37,8 @@ test("logout and login isolate shipping details while preserving each account's 
   act(() => { store.dispatch(userLogout()); });
   expect(store.getState().order).toMatchObject({ shippingAddress: null, recipientPhone: "", foxpostLocker: null, foxpostListReady: false });
   act(() => { store.dispatch(userLogin(accountB)); });
-  expect(screen.getByLabelText(/Street address/)).toHaveValue("");
-  expect(screen.getByRole("radio", { name: /Standard 1,490/ })).toBeChecked();
+  expect(screen.getByLabelText(/Utca és házszám/)).toHaveValue("");
+  expect(screen.getByRole("radio", { name: /Normál: 1 490/ })).toBeChecked();
   await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /FOXPOST csomagautomata/ })); });
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(screen.getByLabelText(/Magyar mobiltelefonszám/)).toHaveValue("");

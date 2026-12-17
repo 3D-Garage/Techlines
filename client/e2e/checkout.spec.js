@@ -128,10 +128,10 @@ test("uses the webshop address, keeps cart on 202, and resumes polling after rel
   await page.locator('input[name="address"]').fill(address.address);
   await page.locator('input[name="postalCode"]').fill(address.postalCode);
   await page.locator('input[name="city"]').fill(address.city);
-  await page.getByText("Express 3,990 Ft", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: /Express 3,990/ })).toBeChecked();
-  await page.getByText("Standard 1,490 Ft", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: /Standard 1,490/ })).toBeChecked();
+  await page.getByText("Expressz: 3 990 Ft", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Expressz: 3 990/ })).toBeChecked();
+  await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Normál: 1 490/ })).toBeChecked();
   const pay = page.getByRole("button", { name: "Test PayPal approval" });
   await expect(pay).toBeEnabled();
   await pay.click();
@@ -147,7 +147,7 @@ test("uses the webshop address, keeps cart on 202, and resumes polling after rel
   expect(state.lookups).toBeGreaterThan(0);
   expect(state.creates.length).toBe(1);
   state.completed = true;
-  await expect(page.getByText("Payment successful!")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText("Sikeres fizetés!")).toBeVisible({ timeout: 10000 });
   expect(await page.evaluate(({ key }) => ({ cart: localStorage.getItem("cartItems"), checkout: localStorage.getItem(key) }), { key })).toEqual({ cart: null, checkout: null });
 });
 
@@ -183,7 +183,7 @@ test("FOXPOST switches modes, rejects partner and forged messages, swaps lockers
   await page.getByRole("button", { name: "Másik automata választása" }).click();
   await frame.getByRole("button", { name: "Select Z-BOX" }).press("Enter");
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
-  await page.getByText("Standard 1,490 Ft", { exact: true }).click();
+  await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
   await expect(page.locator('input[name="address"]')).toHaveValue(address.address);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.reload();
@@ -212,7 +212,7 @@ test("FOXPOST READY payment persists and locks locker and phone across reload an
   await page.reload();
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toHaveValue("+36301234567");
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /Standard 1,490/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Normál: 1 490/ })).toBeDisabled();
   await expect(pay).toBeEnabled();
   await pay.click();
   await expect.poll(() => state.confirms.length).toBe(1);
@@ -232,7 +232,7 @@ test("FOXPOST list and quote failures offer retry and leave home delivery usable
   await page.getByRole("button", { name: "Automatalista újratöltése" }).click();
   await expect(page.getByRole("button", { name: "Automata választása", exact: true })).toBeEnabled();
   state.quoteFailure = true;
-  await page.getByText("Standard 1,490 Ft", { exact: true }).click();
+  await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
   await page.locator('input[name="address"]').fill(address.address);
   await page.locator('input[name="postalCode"]').fill(address.postalCode);
   await page.locator('input[name="city"]').fill(address.city);
@@ -298,8 +298,8 @@ test("READY payment without a cancellation callback keeps its saved details and 
   await expect(pay).toBeEnabled();
   await pay.click();
   await expect(page.locator('input[name="address"]')).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /Express 3,990/ })).toBeDisabled();
-  await expect(page.getByText("Quantity: 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Expressz: 3 990/ })).toBeDisabled();
+  await expect(page.getByText("Darabszám: 1", { exact: true })).toBeVisible();
   expect(state.confirms).toHaveLength(0);
   // Simulate continuing to shop, adding more of the same product and another item.
   await page.evaluate(({ productId }) => localStorage.setItem("cartItems", JSON.stringify([
@@ -309,14 +309,14 @@ test("READY payment without a cancellation callback keeps its saved details and 
   await page.reload();
   await expect(page.locator('input[name="address"]')).toHaveValue(address.address);
   await expect(page.locator('input[name="address"]')).toBeDisabled();
-  await expect(page.getByText("Quantity: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Darabszám: 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Other cart product", { exact: true })).toHaveCount(0);
   await expect(pay).toBeEnabled();
   await pay.click();
   await expect.poll(() => state.confirms.length).toBe(1);
   expect(state.creates).toHaveLength(1);
   state.completed = true;
-  await expect(page.getByText("Payment successful!")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText("Sikeres fizetés!")).toBeVisible({ timeout: 10000 });
   const remaining = await page.evaluate(() => JSON.parse(localStorage.getItem("cartItems")));
   expect(remaining.map(({ id, qty }) => ({ id, qty }))).toEqual([{ id: productId, qty: 2 }, { id: "other-product", qty: 1 }]);
 });
@@ -333,7 +333,7 @@ for (const shippingMethod of ["standard", "express", "foxpost"]) {
       await page.locator('input[name="address"]').fill(address.address);
       await page.locator('input[name="postalCode"]').fill(address.postalCode);
       await page.locator('input[name="city"]').fill(address.city);
-      if (shippingMethod === "express") await page.getByText("Express 3,990 Ft", { exact: true }).click();
+      if (shippingMethod === "express") await page.getByText("Expressz: 3 990 Ft", { exact: true }).click();
     }
     const pay = page.getByRole("button", { name: "Test PayPal approval" });
     await expect(pay).toBeEnabled();
@@ -374,10 +374,10 @@ for (const status of ["CREATING", "READY", "PROCESSING", "REVIEW"]) test(`FOXPOS
   const active = { checkoutId, id: "PAYPAL-ORDER", status, quote: { ...quote, shippingMethod: "foxpost" }, foxpostLocker: locker,
     shippingMethod: "foxpost", recipientPhone: "+36511234567", shippingAddress: { address: locker.street, city: locker.city, postalCode: locker.postalCode, country: "HU" } };
   const state = await setup(page, { active });
-  await expect(page.getByText("Quantity: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Darabszám: 1", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toHaveValue("+36511234567");
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /Standard 1,490/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Normál: 1 490/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Másik automata választása" })).toHaveCount(0);
   if (status === "READY") await expect(page.getByRole("button", { name: "Test PayPal approval" })).toBeEnabled();
   else await expect(page.getByRole("button", { name: "Test PayPal approval", includeHidden: true })).toBeHidden();
@@ -410,8 +410,8 @@ test("a loaded widget with broken content keeps reload and mode switching usable
   await expect(page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByText("Internal map and list failure")).toBeVisible();
   await expect(page.getByText(/Ha a térkép vagy a lista nem működik/)).toBeVisible();
   await page.getByRole("button", { name: "Választó újratöltése" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-  await page.getByText("Standard 1,490 Ft", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bezárás" }).click();
+  await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
   await expect(page.locator('input[name="address"]')).toBeEnabled();
 });
 
@@ -426,7 +426,7 @@ test("lost FOXPOST creation response freezes the local snapshot and replays the 
   state.loseCreationResponse = true;
   await pay.click();
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toBeDisabled();
-  await expect(page.getByText("Quantity: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Darabszám: 1", { exact: true })).toBeVisible();
   await expect(page.getByText(locker.name, { exact: true })).toBeVisible();
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
   expect(saved.status).toBe("CREATING");
@@ -466,13 +466,13 @@ test("PayPal cancellation unlocks FOXPOST, allows another locker and replaces pr
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
   // Follow the reported journey using the actual cart and product controls.
   await page.goto("/cart");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Tétel eltávolítása", exact: true }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cartItems")).length)).toBe(0);
   await page.goto(`/product/${productB._id}`);
-  await page.getByRole("button", { name: "Add to cart", exact: true }).click();
+  await page.getByRole("button", { name: "Kosárba", exact: true }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cartItems"))[0]?.id)).toBe(productB._id);
   await page.goto("/cart");
-  await page.getByText("Checkout", { exact: true }).click();
+  await page.getByText("Pénztár", { exact: true }).click();
   await expect(page.getByText(productB.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Test product", { exact: true })).toHaveCount(0);
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
@@ -493,13 +493,13 @@ test("a previously stuck READY checkout can be abandoned with the modify order b
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toBeDisabled();
   state.cancelFailure = true;
   await page.getByRole("button", { name: "Rendelés módosítása" }).click();
-  await expect(page.getByText("Cancellation could not be verified", { exact: true })).toBeVisible();
+  await expect(page.getByText("A megszakítás nem ellenőrizhető.", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toBeDisabled();
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).checkoutId, key)).toBe(checkoutId);
   state.cancelFailure = false;
   await page.getByRole("button", { name: "Rendelés módosítása" }).click();
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
-  await expect(page.getByRole("radio", { name: /Standard 1,490/ })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: /Normál: 1 490/ })).toBeEnabled();
   await page.reload();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
   expect(state.creates).toHaveLength(0);

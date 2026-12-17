@@ -18,6 +18,7 @@ let ready = false;
 let provider = paypal;
 export const __setPayPalService = (service) => { provider = service || paypal; };
 const fail = (message, statusCode) => new HttpError(message, statusCode);
+const shippingAddressError = (message, code) => Object.assign(fail(message, 400), { code });
 export function requireCheckoutReady() {
   if (!ready || mongoose.connection.readyState !== 1) throw fail("Checkout is temporarily unavailable.", 503);
 }
@@ -73,10 +74,17 @@ export function normalizeCheckoutInput(body = {}) {
   const shippingAddress = {};
   for (const [key, max] of [["address", 300], ["city", 120], ["postalCode", 60], ["country", 2]]) {
     const value = typeof address?.[key] === "string" ? address[key].trim() : "";
-    if (!value || value.length > max || /[\x00-\x1f]/.test(value)) throw fail("A complete, valid shipping address is required.", 400);
+    if (!value || value.length > max || /[\x00-\x1f]/.test(value)) {
+      throw shippingAddressError("A complete, valid shipping address is required.", "INVALID_SHIPPING_ADDRESS");
+    }
     shippingAddress[key] = key === "country" ? value.toUpperCase() : value;
   }
-  if (!validator.isISO31661Alpha2(shippingAddress.country) || (shippingAddress.country === "HU" && !/^\d{4}$/.test(shippingAddress.postalCode))) throw fail("Invalid country or postal code.", 400);
+  if (!validator.isISO31661Alpha2(shippingAddress.country)) {
+    throw shippingAddressError("Invalid country or postal code.", "INVALID_SHIPPING_COUNTRY");
+  }
+  if (shippingAddress.country === "HU" && !/^\d{4}$/.test(shippingAddress.postalCode)) {
+    throw shippingAddressError("Invalid country or postal code.", "INVALID_SHIPPING_POSTAL_CODE");
+  }
   return { items: aggregateInventory(body.items), shippingMethod: body.shippingMethod, shippingAddress };
 }
 
@@ -142,8 +150,10 @@ export async function createCheckout(user, body = {}) {
           rejection = { message: "Invalid order data.", statusCode: 400 };
         } else {
           if (!(error instanceof HttpError) || ![400, 404, 409, 422, 503].includes(error.statusCode)) throw error;
-          rejection = { message: error.message, statusCode: error.statusCode,
-            ...(error.code === "QUOTE_CHANGED" ? { code: error.code, quote: error.quote } : {}) };
+          rejection = {
+            message: error.message, statusCode: error.statusCode, code: error.code,
+            ...(error.code === "QUOTE_CHANGED" ? { quote: error.quote } : {}),
+          };
         }
       }
       // A rejection and a successful snapshot compete for the same durable key.

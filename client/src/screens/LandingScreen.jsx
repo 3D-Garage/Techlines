@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LocaleProvider";
 import {
   Box,
   Flex,
@@ -15,14 +16,17 @@ import { FaArrowRight } from "react-icons/fa";
 import { Link as ReactLink } from "react-router-dom";
 
 function MyImage() {
+  const { messages: { ui } } = useLocale();
   const lightImageSrc = require("../logo/3d-printer24_24.png");
   const darkImageSrc = require("../logo/3d-printer_light.png");
 
   const imageSrc = useColorModeValue(lightImageSrc, darkImageSrc);
-  return <img height={"36px"} width={"36px"} src={imageSrc} alt="3D Garage printer logo" />;
+  return <img height={"36px"} width={"36px"} src={imageSrc} alt={ui.text3dGaragePrinterLogo} />;
 }
 
-const Home = () => (
+const Home = () => {
+  const { messages: { ui } } = useLocale();
+  return (
   <Box maxW="8xl" minH={"5xl"} mx="auto" px={{ base: "0", lg: "12" }} py={{ base: "0", lg: "12" }}>
     <Stack direction={{ base: "column-reverse", lg: "row" }} spacing={{ base: "0", lg: "20" }}>
       <Box
@@ -47,7 +51,7 @@ const Home = () => (
               </Text>
             </Flex>
             <Heading size="xl" fontWeight="normal">
-              Bringing your ideas to life, one layer at a time
+              {ui.bringingYourIdeasToLifeOneLayer}
             </Heading>
           </Stack>
           <HStack spacing="3">
@@ -58,7 +62,7 @@ const Home = () => (
               fontWeight="bold"
               fontSize="lg"
             >
-              Discover now
+              {ui.discoverNow}
             </Link>
             <Icon as={FaArrowRight} />
           </HStack>
@@ -67,7 +71,7 @@ const Home = () => (
       <Flex flex="1" overflow="hidden">
         <Image
           src="images/1_landing.png"
-          alt="Purple Printer Image"
+          alt={ui.purplePrinterImage}
           fallback={<Skeleton />}
           maxH="550px"
           minW="420px"
@@ -77,7 +81,7 @@ const Home = () => (
         <Image
           display={{ base: "none", sm: "initial" }}
           src="images/2_landing.png"
-          alt="Lovely Image"
+          alt={ui.lovelyImage}
           fallback={<Skeleton />}
           objectFit="cover"
           pb={"8px"}
@@ -85,6 +89,7 @@ const Home = () => (
       </Flex>
     </Stack>
   </Box>
-);
+  );
+};
 
 export default Home;

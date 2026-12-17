@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LocaleProvider";
 import {
   Flex,
   Circle,
@@ -21,6 +22,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { addCartItem } from "../redux/actions/cartAction";
 
 const Rating = ({ rating, numberOfReviews }) => {
+  const { messages: { ui } } = useLocale();
   const iconSize = "14px";
   const displayedRating = numberOfReviews > 0 ? Number(rating) : 0;
   return (
@@ -33,13 +35,14 @@ const Rating = ({ rating, numberOfReviews }) => {
         <StarIcon size={iconSize} w={"14px"} color={displayedRating >= 5 ? "yellow.500" : "gray.300"} />
       </HStack>
       <Text fontSize={"md"} fontWeight={"bold"} ml={"4px"}>
-        {`${numberOfReviews} ${numberOfReviews === 1 ? "Review" : "Reviews"}`}
+        {`${numberOfReviews} ${numberOfReviews === 1 ? ui.review : ui.reviews}`}
       </Text>
     </Flex>
   );
 };
 
 const ProductCard = ({ product }) => {
+  const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
   const toast = useToast();
   const cartInfo = useSelector((state) => state.cart);
@@ -48,14 +51,14 @@ const ProductCard = ({ product }) => {
   const addItem = (id) => {
     if (cart.some((cartItem) => cartItem.id === id)) {
       toast({
-        description: "This item is already in your cart. Go to your cart to change the amount.",
+        description: ui.thisItemIsAlreadyInYourCart,
         status: "error",
         isClosable: true,
       });
     } else {
       dispatch(addCartItem(id, 1));
       toast({
-        description: "Item has been added",
+        description: ui.itemHasBeenAdded,
         status: "success",
         isClosable: true,
       });
@@ -85,12 +88,12 @@ const ProductCard = ({ product }) => {
       <Box flex={1} maxH={5} alignItems={"baseline"}>
         {product.stock <= 0 && (
           <Badge rounded={"full"} px={2} fontSize={"0.7em"} colorScheme="red">
-            Sold Out
+            {ui.soldOut}
           </Badge>
         )}
         {product.productIsNew && (
           <Badge rounded={"full"} px={2} fontSize={"0.7em"} colorScheme="green">
-            New
+            {ui.new}
           </Badge>
         )}
       </Box>
@@ -111,9 +114,10 @@ const ProductCard = ({ product }) => {
             Ft
           </Box>
         </Box>
-        <Tooltip label={(product.stock <= 0) ? "Sold out" : "Add to cart"} bg={"white"} placement="top" color={"gray.800"} fontSize={"1.2em"}>
+        <Tooltip label={(product.stock <= 0) ? ui.soldOut2 : ui.addToCart} bg={"white"} placement="top" color={"gray.800"} fontSize={"1.2em"}>
           <Button
             variant={"ghost"}
+            aria-label={product.stock <= 0 ? ui.soldOut : ui.addToCart}
             display={"flex"}
             isDisabled={product.stock <= 0}
             onClick={() => addItem(product._id)}
