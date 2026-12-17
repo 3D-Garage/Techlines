@@ -8,9 +8,12 @@ export default class CIReporter {
   onTestEnd(test, result) {
     if (result.status === "passed") this.passed++;
     if (result.status === test.expectedStatus) return;
+    // Expose the assertion line, never error text, stack traces or attachments.
     const { file, line } = test.location;
+    const failure = result.error?.location;
+    const sourceLine = failure?.file === file && Number.isInteger(failure.line) ? failure.line : line;
     const location = relative(process.cwd(), file).replace(/[^a-zA-Z0-9._/-]/g, "_");
-    this.failures.add(`${location}:${line} (${result.status})`);
+    this.failures.add(`${location}:${sourceLine} (${result.status})`);
   }
 
   onError() {
