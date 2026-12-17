@@ -1,5 +1,5 @@
 import express from "express";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./session.js";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import User from "../../models/User.js";
@@ -21,7 +21,7 @@ export async function startStorageTestServer(config) {
     async findById(id) { return records.get(id); },
   };
   const original = User.findById;
-  User.findById = (id) => ({ select: async () => id === "admin" ? { _id: id, isAdmin: true } : null });
+  User.findById = (id) => ({ select: async () => id === "admin" ? { _id: id, sessions: [testSession(id === "admin")], isAdmin: true } : null });
   const app = express();
   app.use("/api/custom-orders", createCustomOrderRouter({
     OrderModel, uploadMiddleware: createCustomOrderUpload(config), notifyAdmin: async () => {},
@@ -31,7 +31,7 @@ export async function startStorageTestServer(config) {
   await once(server, "listening");
   return {
     records, base: `http://127.0.0.1:${server.address().port}/api/custom-orders`,
-    adminHeaders: { authorization: `Bearer ${jwt.sign({ id: "admin" }, process.env.TOKEN_SECRET)}` },
+    adminHeaders: { authorization: `Bearer ${testToken("admin")}` },
     async close() {
       server.closeAllConnections();
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

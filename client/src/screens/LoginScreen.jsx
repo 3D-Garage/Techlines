@@ -58,7 +58,7 @@ const LoginScreen = () => {
 
   return (
     <Formik
-      initialValues={{ email: "", password: "" }}
+      initialValues={{ email: "", password: "", code: "" }}
       validationSchema={Yup.object({
         email: Yup.string().email("invalidEmail").required("anEmailAddressIsRequired"),
         password: Yup.string()
@@ -66,7 +66,7 @@ const LoginScreen = () => {
           .required("passwordIsRequired"),
       })}
       onSubmit={(values) => {
-        dispatch(login(values.email, values.password));
+        dispatch(login(values.email, values.password, values.code));
       }}
     >
       {(formik) => (
@@ -122,6 +122,7 @@ const LoginScreen = () => {
                       placeholder={ui.yourPassword}
                       label={ui.password}
                     />
+                    <TextField type="text" name="code" label={ui.authenticatorCode} autoComplete="one-time-code" inputMode="numeric" />
                   </FormControl>
                 </Stack>
                 <Stack spacing="6">

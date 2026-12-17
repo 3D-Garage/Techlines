@@ -63,7 +63,7 @@ test("mobile navigation switches languages without overflowing a 320px viewport"
 test("an invalid stored language falls back to Hungarian and account links follow the switch", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("techlines.language", "unexpected");
-    localStorage.setItem("userInfo", JSON.stringify({ _id: "507f1f77bcf86cd799439013", name: "Test Admin", token: "test-token", isAdmin: true }));
+    localStorage.setItem("userInfo", JSON.stringify({ _id: "507f1f77bcf86cd799439013", name: "Test Admin", token: "test-token", expiresAt: Date.now() + 900000, isAdmin: true }));
   });
   await page.goto("/cart");
   const account = page.getByRole("button", { name: "Test Admin" });

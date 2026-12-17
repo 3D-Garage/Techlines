@@ -1,9 +1,20 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+export function storedUser() {
+  try {
+    const value = JSON.parse(localStorage.getItem("userInfo"));
+    if (value?.token && Number.isFinite(value.expiresAt) && value.expiresAt > Date.now()) return value;
+    localStorage.removeItem("userInfo");
+  } catch {
+    // Invalid browser state must never grant a session.
+  }
+  return null;
+}
+
 export const initialState = {
   loading: false,
   error: null,
-  userInfo: JSON.parse(localStorage.getItem("userInfo")) ?? null,
+  userInfo: storedUser(),
   updateSuccess: false,
   orders: [],
 };
@@ -24,6 +35,8 @@ export const userSlice = createSlice({
       state.loading = false;
       state.error = null;
       state.userInfo = null;
+      state.orders = [];
+      state.updateSuccess = false;
     },
     setError: (state, { payload }) => {
       state.error = payload;
