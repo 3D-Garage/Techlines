@@ -14,10 +14,14 @@ import axios from "axios";
 import OrderShippingDetails from "../components/OrderShippingDetails";
 import {
   createAdminProduct, deleteAdminProduct, deleteOrder, deleteUser, getAllOrders, getAllUsers,
-  removeReview, restoreOrder, setDelivered, updateAdminProduct,
+  removeReview, restoreOrder, retryConfirmation, setDelivered, updateAdminProduct,
 } from "../redux/actions/adminActions";
 
 const emptyProduct = { name: "", image: "", brand: "", category: "", description: "", price: "", stock: "", productIsNew: false };
+
+const receiptLabels = {
+  queued: "receiptQueued", sending: "receiptSending", sent: "receiptSent", failed: "receiptFailed", disabled: "receiptDisabled",
+};
 
 const canArchive = (order) => order.paymentStatus === "COMPLETED" && order.paidAt
   && order.isDelivered && order.deliveredAt && !order.archivedAt;
@@ -141,9 +145,10 @@ const AdminConsoleScreen = () => {
               setShowArchive(archived);
               dispatch(getAllOrders(archived));
             }}>{ui.showArchivedOrders}</Checkbox>
+            <Button size="sm" ml="4" mb="4" isDisabled={loading} onClick={() => dispatch(getAllOrders(showArchive))}>{ui.refresh}</Button>
             {!showArchive && <Text mb="3" fontSize="sm">{ui.archiveEligibility}</Text>}
             {showArchive && !loading && !error && !archivedOrders.length && <Text>{ui.emptyOrderArchive}</Text>}
-            <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.order}</Th><Th>{ui.customer}</Th><Th>{ui.address}</Th><Th>{ui.items}</Th><Th isNumeric>{ui.total}</Th><Th>{ui.status}</Th><Th /></Tr></Thead>
+            <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.order}</Th><Th>{ui.customer}</Th><Th>{ui.address}</Th><Th>{ui.items}</Th><Th isNumeric>{ui.total}</Th><Th>{ui.status}</Th><Th>{ui.receiptEmail}</Th><Th /></Tr></Thead>
               <Tbody>{(showArchive ? archivedOrders : orders).map((order) => <Tr key={order._id}>
                 <Td>
                   <Text fontFamily="mono" fontSize="xs">{order._id}</Text>
@@ -154,6 +159,22 @@ const AdminConsoleScreen = () => {
                 <Td><OrderShippingDetails order={order} admin /></Td>
                 <Td>{order.orderItems.map((item) => <Text key={item._id}>{item.qty} × {item.name}</Text>)}</Td><Td isNumeric>{Number(order.totalPrice).toLocaleString("hu-HU")} Ft</Td>
                 <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge></Td>
+                <Td>
+                  {order.confirmation ? (
+                    <Box>
+                      <Text>{ui[receiptLabels[order.confirmation.state]] || "—"}</Text>
+                      {order.confirmation.nextAt && order.confirmation.attempts > 0 && (
+                        <Text fontSize="xs">{ui.receiptNext} {new Date(order.confirmation.nextAt).toLocaleString(locale)}</Text>
+                      )}
+                      {order.confirmation.state === "failed" && (
+                        <Button mt="1" size="xs" colorScheme="purple" isDisabled={loading}
+                          onClick={() => run(retryConfirmation(order._id, showArchive), ui.receiptQueued)}>
+                          {ui.receiptRetry}
+                        </Button>
+                      )}
+                    </Box>
+                  ) : "—"}
+                </Td>
                 <Td>
                   {showArchive ? (
                     <Button size="xs" colorScheme="purple" isDisabled={loading}

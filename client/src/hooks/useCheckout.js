@@ -150,7 +150,7 @@ export default function useCheckout({ userId, token, onSuccess, onError }) {
     if (change && (!change.accepted || (normalizedInput(input) === normalizedInput(change.input) && input.expectedTotal !== change.quote.total))) {
       throw new Error("Fogadd el az új összeget a fizetés indításához.");
     }
-    const payload = { ...input, requestId: newRequestId() };
+    const payload = { ...input, language: document.documentElement.lang === "en" ? "en" : "hu", requestId: newRequestId() };
     persist({ ...recovery, payload, requestId: payload.requestId, status: "CREATING" });
     busy.current = true;
     try {

@@ -4,6 +4,7 @@ import connectToDatabase from "./database.js";
 import { getCustomOrderConfig } from "./config/customOrders.js";
 import { startCheckoutWorker } from "./services/checkoutService.js";
 import { createApp } from "./app.js";
+import { startConfirmationWorker } from "./services/orderConfirmation.js";
 import { startCustomOrderCleanupWorker } from "./services/customOrderStorage.js";
 
 dotenv.config();
@@ -14,6 +15,7 @@ const app = createApp({ storefrontDirectory });
 getCustomOrderConfig();
 await connectToDatabase();
 startCustomOrderCleanupWorker();
+startConfirmationWorker();
 try {
   await startCheckoutWorker();
 } catch {

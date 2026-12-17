@@ -1,4 +1,5 @@
 import { validatePayPalConfig } from "../config/paypal.js";
+import { receiptSettings, confirmationJob } from "./orderConfirmation.js";
 import HttpError from "./HttpError.js";
 import mongoose from "mongoose";
 import { createHash, randomUUID } from "node:crypto";
@@ -155,6 +156,7 @@ export async function createCheckout(user, body = {}) {
         await snapshot.validate();
         candidate = {
           fingerprint: createHash("sha256").update(JSON.stringify(input)).digest("hex"), snapshot: snapshot.toObject(), quote,
+          receipt: receiptSettings(body.language),
           merchantId: process.env.PAYPAL_MERCHANT_ID,
           createRequestId: randomUUID(), captureRequestId: randomUUID(), expiresAt: new Date(Date.now() + WINDOW),
         };
@@ -299,7 +301,7 @@ async function finalize(attempt, order, capture) {
   if (attempt.reservation !== "HELD") return patch(attempt, { status: "REVIEW", issue: "CAPTURE_WITHOUT_RESERVATION" });
   await transaction(async (session) => {
     const snapshot = attempt.snapshot.toObject();
-    const paidOrder = new Order({ ...snapshot, checkoutId: attempt._id, paypalOrderId: attempt.paypalOrderId, paypalCaptureId: capture.id,
+    const paidOrder = new Order({ ...snapshot, confirmation: confirmationJob(attempt.receipt), checkoutId: attempt._id, paypalOrderId: attempt.paypalOrderId, paypalCaptureId: capture.id,
       paymentStatus: "COMPLETED", paidAt: new Date(), paymentDetails: { orderId: attempt.paypalOrderId, payerId: order.payer?.payer_id } });
     await paidOrder.save({ session });
     await patch(attempt, { status: "COMPLETED", reservation: "CONSUMED", paypalCaptureId: capture.id, order: paidOrder._id, issue: "" }, session);

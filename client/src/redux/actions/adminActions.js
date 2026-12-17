@@ -29,6 +29,17 @@ export const getAllOrders = (archived = false) => async (dispatch, getState) => 
   catch (error) { dispatch(setAdminError(messageFor(error))); }
 };
 
+export const retryConfirmation = (id, archived) => async (dispatch, getState) => {
+  dispatch(setAdminLoading());
+  try {
+    await axios.post(`/api/orders/${id}/confirmation/retry`, {}, authConfig(getState));
+    await dispatch(getAllOrders(archived));
+  } catch (error) {
+    dispatch(setAdminError(messageFor(error)));
+    throw error;
+  }
+};
+
 export const deleteOrder = (id) => async (dispatch, getState) => {
   dispatch(setAdminLoading());
   try { await axios.delete(`/api/orders/${id}`, authConfig(getState)); dispatch(removeOrder(id)); }
