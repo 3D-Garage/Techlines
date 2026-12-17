@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./fixtures/session.js";
 import { once } from "node:events";
 import { mkdtemp, readdir, rm, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -31,8 +31,8 @@ endsolid triangle
 `;
 const obj = "# triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 const step = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('test'),'2;1');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n#1=CARTESIAN_POINT('',(0.,0.,0.));\nENDSEC;\nEND-ISO-10303-21;\n";
-const adminHeaders = () => ({ authorization: `Bearer ${jwt.sign({ id: "admin" }, process.env.TOKEN_SECRET)}` });
-const customerHeaders = () => ({ authorization: `Bearer ${jwt.sign({ id: "customer" }, process.env.TOKEN_SECRET)}` });
+const adminHeaders = () => ({ authorization: `Bearer ${testToken("admin")}` });
+const customerHeaders = () => ({ authorization: `Bearer ${testToken("customer")}` });
 
 function memoryModel() {
   let nextId = 1;
@@ -82,7 +82,7 @@ async function harness(t, { notifyAdmin, maxFileSizeBytes = 4096, limiter } = {}
   const oldUploadDir = process.env.CUSTOM_ORDER_UPLOAD_DIR;
   process.env.CUSTOM_ORDER_UPLOAD_DIR = directory;
   t.mock.method(User, "findById", (id) => ({
-    select: async () => ["admin", "customer"].includes(id) ? { _id: id, isAdmin: id === "admin" } : null,
+    select: async () => ["admin", "customer"].includes(id) ? { _id: id, sessions: [testSession(id === "admin")], isAdmin: id === "admin" } : null,
   }));
   const { Order, records } = memoryModel();
   const notifications = [];

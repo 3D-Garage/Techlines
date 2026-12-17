@@ -6,7 +6,7 @@ import { fork } from "node:child_process";
 import express from "express";
 import asyncHandler from "express-async-handler";
 import { resolve } from "node:path";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./fixtures/session.js";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { createApp } from "../app.js";
@@ -63,9 +63,9 @@ before(async () => {
   await User.createCollection();
   await initializeCheckout();
   [owner, other, admin] = await User.create([
-    { name: "Trusted buyer", email: "owner@example.com", password: "password123" },
-    { name: "Other buyer", email: "other@example.com", password: "password123" },
-    { name: "Administrator", email: "admin@example.com", password: "password123", isAdmin: true },
+    { name: "Trusted buyer", email: "owner@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Other buyer", email: "other@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Administrator", email: "admin@example.com", password: "password123", isAdmin: true, sessions: [testSession(true)] },
   ]);
 });
 beforeEach(async () => {
@@ -96,7 +96,7 @@ after(async () => {
 
 async function api(path, { user = owner, body, method = body ? "POST" : "GET", origin = base } = {}) {
   const response = await fetch(`${origin}${path}`, {
-    method, headers: { "content-type": "application/json", ...(user ? { authorization: `Bearer ${jwt.sign({ id: String(user._id) }, process.env.TOKEN_SECRET)}` } : {}) },
+    method, headers: { "content-type": "application/json", ...(user ? { authorization: `Bearer ${testToken(user._id)}` } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   return { status: response.status, body: await response.json() };

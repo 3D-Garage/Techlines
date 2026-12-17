@@ -16,6 +16,13 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    sessions: {
+      type: [new mongoose.Schema({ sid: String, until: Date, mfa: Boolean }, { _id: false })],
+      select: false, default: undefined,
+    },
+    factor: { type: String, select: false },
+    maintenanceAt: { type: Date, select: false },
+    factorStep: { type: Number, select: false },
     isAdmin: {
       type: Boolean,
       default: false,
@@ -29,6 +36,8 @@ userSchema.methods.matchPasswords = async function (enteredPassword) {
 };
 
 userSchema.pre("save", async function () {
+  // Password resets and role changes invalidate every device in the same document write.
+  if (!this.isNew && (this.isModified("password") || this.isModified("isAdmin"))) this.set("sessions", []);
   if (!this.isModified("password")) return;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);

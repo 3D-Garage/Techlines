@@ -2,7 +2,7 @@ import HttpError from "../services/HttpError.js";
 import express from "express";
 import User from "../models/User.js";
 import asyncHandler from "express-async-handler";
-import jwt from "jsonwebtoken";
+import { beginSession, sessionResponse, verifyAccess } from "../services/sessions.js";
 import validator from "validator";
 import protectRoute from "../middleware/autMiddleware.js";
 import { admin } from "../middleware/autMiddleware.js";
@@ -10,13 +10,6 @@ import Order from "../models/Order.js";
 
 const userRoutes = express.Router();
 
-//TODO? redefine expiresIn
-// Generates a JWT token with a 60-day expiration using the provided user ID and secret key
-const genToken = (id) => {
-  return jwt.sign({ id }, process.env.TOKEN_SECRET, { expiresIn: "60d" });
-};
-
-// Async function for handling user login, including user and password validation. Sends a JSON response with user data and a generated token if the credentials are valid, otherwise throws an error.
 const loginUser = asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
@@ -24,14 +17,7 @@ const loginUser = asyncHandler(async (req, res) => {
   }
   const user = await User.findOne({ email });
   if (user && (await user.matchPasswords(password))) {
-    res.json({
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      isAdmin: user.isAdmin,
-      token: genToken(user._id),
-      createdAt: user.createdAt,
-    });
+    res.json(await beginSession(user, req.body.code));
   } else {
     throw new HttpError("Invalid email or password", 401);
   }
@@ -77,17 +63,11 @@ const registerUser = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.status(201).json({
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    isAdmin: user.isAdmin,
-    token: genToken(user._id),
-  });
+  res.status(201).json(await beginSession(user));
 });
 
 const updateUserProfile = asyncHandler(async (req, res) => {
-  if (req.user._id.toString() !== req.params.id && !req.user.isAdmin) {
+  if (req.user._id.toString() !== req.params.id) {
     throw new HttpError("Forbidden", 403);
   }
 
@@ -97,6 +77,12 @@ const updateUserProfile = asyncHandler(async (req, res) => {
     throw new HttpError("User not found.", 404);
   }
 
+  if (fields.password || (fields.email && fields.email !== user.email)) {
+    const current = req.body.currentPassword;
+    if (typeof current !== "string" || !await user.matchPasswords(current)) throw new HttpError("currentPasswordInvalid", 403);
+    // Compare-and-set prevents a concurrent reset/logout from being undone.
+    user.$where = { password: user.password, "sessions.sid": req.session.sid };
+  }
   Object.assign(user, fields);
   let updatedUser;
   try {
@@ -106,14 +92,9 @@ const updateUserProfile = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  res.json({
-    _id: updatedUser._id,
-    name: updatedUser.name,
-    email: updatedUser.email,
-    isAdmin: updatedUser.isAdmin,
-    token: genToken(updatedUser._id),
-    createdAt: updatedUser.createdAt,
-  });
+  if (fields.password) return res.json({ signedOut: true });
+  res.json({ _id: updatedUser._id, name: updatedUser.name, email: updatedUser.email,
+    isAdmin: updatedUser.isAdmin, createdAt: updatedUser.createdAt });
 });
 
 const getUserOrders = asyncHandler(async (req, res) => {
@@ -143,6 +124,25 @@ const deleteUser = asyncHandler(async (req, res) => {
   res.json({ _id: user._id });
 });
 
+userRoutes.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+userRoutes.post("/refresh", protectRoute, (req, res) => res.json(sessionResponse(req.user, req.session)));
+userRoutes.post("/logout", asyncHandler(async (req, res) => {
+  // A repeated logout is a no-op. No user or session ID is accepted from the request body.
+  const token = /^Bearer +([^ ]+)$/i.exec(req.headers.authorization || "")?.[1];
+  let claims;
+  try { claims = verifyAccess(token); } catch { throw new HttpError("Invalid session.", 401); }
+  await User.updateOne({ _id: claims.id }, { $pull: { sessions: { sid: claims.sid } } });
+  res.sendStatus(204);
+}));
+userRoutes.post("/logout-all", protectRoute, asyncHandler(async (req, res) => {
+  const result = await User.updateOne({ _id: req.user._id, "sessions.sid": req.session.sid }, { $set: { sessions: [] } });
+  if (!result.matchedCount) throw new HttpError("Session expired.", 401);
+  res.sendStatus(204);
+}));
+
 userRoutes.route("/login").post(loginUser);
 userRoutes.route("/register").post(registerUser);
 userRoutes.route("/profile/:id").put(protectRoute, updateUserProfile);
@@ -150,4 +150,4 @@ userRoutes.route("/").get(protectRoute, admin, getUsers);
 userRoutes.route("/:id").get(protectRoute, getUserOrders).delete(protectRoute, admin, deleteUser);
 
 export default userRoutes;
-export { loginUser, registerUser, updateUserProfile, getUserOrders, getUsers, deleteUser, genToken };
+export { loginUser, registerUser, updateUserProfile, getUserOrders, getUsers, deleteUser };

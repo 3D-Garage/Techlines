@@ -11,7 +11,7 @@ test("admin can archive after delivery and restore both completed and legacy ord
   const orders = [paid, legacy];
   const actions = [];
   await page.addInitScript(() => localStorage.setItem("userInfo", JSON.stringify({
-    _id: "admin", name: "Test Admin", token: "admin-token", isAdmin: true,
+    _id: "admin", name: "Test Admin", token: "admin-token", expiresAt: Date.now() + 900000, isAdmin: true,
   })));
   page.on("dialog", dialog => dialog.accept());
   await page.route("**/api/**", async route => {
@@ -61,7 +61,7 @@ test("admin can archive after delivery and restore both completed and legacy ord
 test("customers still see archived purchases in their own history", async ({ page }) => {
   const id = "507f1f77bcf86cd799439013";
   await page.addInitScript(userId => {
-    localStorage.setItem("userInfo", JSON.stringify({ _id: userId, token: "customer-token", name: "Buyer" }));
+    localStorage.setItem("userInfo", JSON.stringify({ _id: userId, token: "customer-token", expiresAt: Date.now() + 900000, name: "Buyer" }));
     localStorage.setItem("techlines.language", "en");
   }, id);
   await page.route(`**/api/users/${id}`, route => route.fulfill({ json: [{

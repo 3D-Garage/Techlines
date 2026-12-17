@@ -36,6 +36,15 @@
     "rights": "All rights reserved."
   },
   "ui": {
+    "authenticatorCode": "Authenticator code (admins only)",
+    "mfaRequired": "Enter the six-digit code from your authenticator.",
+    "mfaInvalid": "Code invalid or already used. Wait for the next code.",
+    "mfaEnrollmentRequired": "Contact the operator to enroll your admin authenticator.",
+    "currentPassword": "Current password (to change email or password)",
+    "currentPasswordInvalid": "Incorrect current password.",
+    "passwordRevokes": "Changing your password signs you out on all devices.",
+    "logoutAll": "Sign out on all devices",
+    "logoutFailed": "Signed out locally. The server could not confirm revocation.",
     "orderSummary": "Order Summary",
     "subtotal": "Subtotal",
     "shipping": "Shipping",

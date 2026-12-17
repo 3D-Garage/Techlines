@@ -6,7 +6,7 @@ test("Your Orders fits all order columns within a portrait print page", async ({
   // A4 portrait with 12 mm margins leaves about 703 CSS pixels for content.
   await page.setViewportSize({ width: 703, height: 1032 });
   await page.addInitScript((id) => {
-    localStorage.setItem("userInfo", JSON.stringify({ _id: id, name: "Test Customer", token: "test-token" }));
+    localStorage.setItem("userInfo", JSON.stringify({ _id: id, name: "Test Customer", token: "test-token", expiresAt: Date.now() + 900000 }));
     window.print = () => { document.documentElement.dataset.printRequested = "true"; };
   }, userId);
   await page.route(`**/api/users/${userId}`, (route) => route.fulfill({ json: [{

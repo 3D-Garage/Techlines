@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./fixtures/session.js";
 import protectRoute from "../middleware/autMiddleware.js";
 import User from "../models/User.js";
 
@@ -27,10 +27,10 @@ function createMockReqRes(headers = {}) {
 }
 
 test("protectRoute attaches req.user for valid token", async () => {
-  const user = { _id: "u1", name: "Alice", email: "a@example.com" };
+  const user = { _id: "u1", sessions: [testSession()], name: "Alice", email: "a@example.com" };
   // stub DB call: simulate Mongoose query with select()
   User.findById = () => ({ select: async () => user });
-  const token = jwt.sign({ id: user._id }, process.env.TOKEN_SECRET, { expiresIn: "1h" });
+  const token = testToken(user._id);
   const { req, res, next } = createMockReqRes({ authorization: `Bearer ${token}` });
   await protectRoute(req, res, next);
   assert.equal(typeof res.nextErr, "undefined");
