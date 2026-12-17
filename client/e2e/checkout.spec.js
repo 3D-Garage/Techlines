@@ -138,7 +138,10 @@ test("uses the webshop address, keeps cart on 202, and resumes polling after rel
   await expect(page.getByRole("radio", { name: /Normál: 1 490/ })).toBeChecked();
   const pay = page.getByRole("button", { name: "Test PayPal approval" });
   await expect(pay).toBeEnabled();
+  // PROCESSING is rendered before the confirmation request is sent.
+  const confirmation = page.waitForResponse("**/api/orders/confirm");
   await pay.click();
+  expect((await confirmation).status()).toBe(202);
   await expect(page.getByText(/A fizetés ellenőrzése folyamatban/)).toBeVisible();
   expect(state.creates[0].shippingAddress).toEqual(address);
   expect(state.creates[0].shippingMethod).toBe("standard");
@@ -148,7 +151,7 @@ test("uses the webshop address, keeps cart on 202, and resumes polling after rel
   await expect(page.getByText(/A fizetés ellenőrzése folyamatban/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Test PayPal approval", includeHidden: true })).toBeHidden();
   await expect(page.getByText(`Szállítás: ${address.address}, ${address.postalCode} ${address.city}, HU`)).toBeVisible();
-  expect(state.lookups).toBeGreaterThan(0);
+  await expect.poll(() => state.lookups).toBeGreaterThan(0);
   expect(state.creates.length).toBe(1);
   state.completed = true;
   await expect(page.getByText("Sikeres fizetés!")).toBeVisible({ timeout: 10000 });
