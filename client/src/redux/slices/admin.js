@@ -1,8 +1,14 @@
+import { userLogout } from "./user";
 import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = { loading: false, error: null, users: [], orders: [], archivedOrders: [] };
 
 const adminSlice = createSlice({
   name: "admin",
-  initialState: { loading: false, error: null, users: [], orders: [] },
+  initialState,
+  extraReducers: (builder) => {
+    builder.addCase(userLogout, () => initialState);
+  },
   reducers: {
     setAdminLoading: (state) => {
       state.loading = true;
@@ -24,8 +30,13 @@ const adminSlice = createSlice({
       state.loading = false;
       state.orders = payload;
     },
+    setArchivedOrders: (state, { payload }) => {
+      state.loading = false;
+      state.archivedOrders = payload;
+    },
     removeOrder: (state, { payload }) => {
       state.loading = false;
+      state.archivedOrders = state.archivedOrders.filter((order) => order._id !== payload);
       state.orders = state.orders.filter((order) => order._id !== payload);
     },
     replaceOrder: (state, { payload }) => {
@@ -35,6 +46,6 @@ const adminSlice = createSlice({
   },
 });
 
-export const { setAdminLoading, setAdminError, setUsers, removeUser, setOrders, removeOrder, replaceOrder } =
+export const { setAdminLoading, setAdminError, setUsers, removeUser, setOrders, setArchivedOrders, removeOrder, replaceOrder } =
   adminSlice.actions;
 export default adminSlice.reducer;
