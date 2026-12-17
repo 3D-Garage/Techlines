@@ -73,8 +73,10 @@ const PayPalButton = ({ total, onPaymentError, cart, shippingMethod, shippingAdd
   useEffect(() => {
     let disposed = false;
     let timer;
-    const controller = new AbortController();
+    let controller;
     const loadClientId = async () => {
+      controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
         const response = await fetch("/api/paypal/client-id", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error();
@@ -87,6 +89,7 @@ const PayPalButton = ({ total, onPaymentError, cart, shippingMethod, shippingAdd
       } catch {
         if (!disposed) setUnavailable(true);
       } finally {
+        clearTimeout(timeout);
         if (!disposed) timer = setTimeout(loadClientId, 30000);
       }
     };

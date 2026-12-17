@@ -811,6 +811,13 @@ test("HTTP readiness gates payment through startup, worker failure, recovery and
   try {
     await assert.rejects(startCheckoutWorker({ authenticate: async () => { throw new Error("OAuth rejected"); } }), /OAuth rejected/);
     await check(false);
+    // A payment outage must not take product details or order history offline.
+    const existing = await Order.create({
+      user: owner._id, username: owner.name, email: owner.email, shippingAddress: address,
+      orderItems: [{ product_id: product._id, name: product.name, image: product.image, qty: 1, price: 1000 }],
+    });
+    assert.equal((await api(`/api/products/${product._id}`)).status, 200);
+    assert.equal((await api(`/api/orders/${existing._id}`)).status, 200);
     await assert.rejects(startCheckoutWorker({ authenticate, schedule: () => { throw new Error("schedule failed"); } }), /schedule failed/);
     await check(false);
     const find = t.mock.method(CheckoutAttempt, "find", () => { throw new Error("poll failed"); });
@@ -820,6 +827,12 @@ test("HTTP readiness gates payment through startup, worker failure, recovery and
     } });
     await check(false);
     find.mock.restore();
+    await poll();
+    await check(true);
+    const outage = t.mock.method(CheckoutAttempt, "find", () => { throw new Error("database down"); });
+    await poll();
+    await check(false);
+    outage.mock.restore();
     await poll();
     await check(true);
     stop();
