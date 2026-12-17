@@ -1,3 +1,4 @@
+import { fixtureFetch } from "./paypalFetch.js";
 import { once } from "node:events";
 import mongoose from "mongoose";
 import { createApp } from "../../app.js";
@@ -11,6 +12,7 @@ process.once("disconnect", async () => {
 });
 
 try {
+  globalThis.fetch = fixtureFetch(process.env.QA_PAYPAL_PORT);
   await mongoose.connect(process.env.QA_MONGO_URI, { dbName: process.env.QA_MONGO_DATABASE, autoIndex: false });
   await initializeCheckout();
   server = createApp().listen(0, "127.0.0.1");
