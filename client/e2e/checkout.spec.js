@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+const orderId = "507f1f77bcf86cd799439016";
 const checkoutId = "507f1f77bcf86cd799439012";
 const userId = "507f1f77bcf86cd799439013";
 const key = `activeCheckout:${userId}`;
@@ -83,6 +84,9 @@ async function setup(page, { active = null, completed = false } = {}) {
       if (state.cancelFailure) { status = 503; data = { message: "Cancellation could not be verified" }; }
       else { state.status = "FAILED"; state.saved = { ...state.saved, status: "FAILED", issue: "CHECKOUT_CANCELLED" }; data = state.saved; }
     } else if (path === `/api/products/${productB._id}`) data = productB;
+    else if (path === `/api/orders/${orderId}` && state.completed) {
+      data = { _id: orderId, user: userId, paymentStatus: "COMPLETED", paidAt: "2026-01-01T12:00:00Z", paypalCaptureId: "capture", totalPrice: 2490 };
+    }
     else if (path === "/api/orders/confirm") {
       state.confirms.push(route.request().postDataJSON());
       status = 202;
@@ -91,7 +95,7 @@ async function setup(page, { active = null, completed = false } = {}) {
     } else if (path === `/api/checkout/${state.saved?.checkoutId || checkoutId}`) {
       state.lookups++;
       data = { checkoutId, id: "PAYPAL-ORDER", shippingAddress: address, quote, total: 2490, ...state.saved, status: state.completed ? "COMPLETED" : state.status,
-        ...(state.completed ? { order: { _id: "order", paymentStatus: "COMPLETED", paypalCaptureId: "capture", orderItems: [{ product_id: productId, qty: 1 }] } } : {}) };
+        ...(state.completed ? { order: { _id: orderId, paymentStatus: "COMPLETED", paypalCaptureId: "capture", orderItems: [{ product_id: productId, qty: 1 }] } } : {}) };
     } else data = [];
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
   });
@@ -503,4 +507,32 @@ test("a previously stuck READY checkout can be abandoned with the modify order b
   await page.reload();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
   expect(state.creates).toHaveLength(0);
+});
+
+test("receipt requires a verified paid order owned by the current customer (#38)", async ({ page }) => {
+  const url = `/order-success?id=${orderId}`;
+  const warning = page.getByText(/A fizetés nem igazolható/);
+  const success = page.getByText("Sikeres fizetés!");
+  await page.goto(url);
+  await expect(warning).toBeVisible();
+  await setup(page);
+  await page.goto("/order-success");
+  await expect(warning).toBeVisible();
+  const paid = { _id: orderId, user: userId, paymentStatus: "COMPLETED", paidAt: "2026-01-01", paypalCaptureId: "capture", totalPrice: 2490 };
+  for (const [status, json] of [
+    [404, {}], [503, {}], [200, { ...paid, user: productId }],
+    [200, { ...paid, paymentStatus: "PROCESSING" }], [200, { ...paid, paymentStatus: "FAILED" }],
+  ]) {
+    await page.route(`**/api/orders/${orderId}`, route => route.fulfill({ status, json }), { times: 1 });
+    await page.goto(url);
+    await expect(warning).toBeVisible();
+    await expect(success).toHaveCount(0);
+  }
+  await page.route(`**/api/orders/${orderId}`, route => route.fulfill({
+    status: route.request().headers().authorization === "Bearer test-token" ? 200 : 401, json: paid,
+  }));
+  await page.reload();
+  await expect(success).toBeVisible();
+  await expect(page.getByText(new RegExp(orderId))).toBeVisible();
+  await expect(page.getByText(/Végösszeg: 2\s?490 Ft/)).toBeVisible();
 });

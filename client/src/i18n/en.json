@@ -145,6 +145,7 @@
     "yourPassword": "your password",
     "yourPassword2": "Your password",
     "password": "Password",
+    "paymentUnverified": "Payment could not be verified. Check your orders before paying again.",
     "paymentSuccessful": "Payment successful!",
     "yourOrderHasBeenSavedAndIs": "Your order has been saved and is now being processed.",
     "viewYourOrders": "View your orders",
