@@ -1,8 +1,9 @@
+import { maintainAccount } from "../services/accountMaintenance.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { resolve } from "node:path";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -123,4 +124,53 @@ test("password alone never grants admin access and only one concurrent OTP succe
   assert.ok(list.data.every(u => !u.sessions && !u.factor && !u.password && !u.factorStep));
   await User.updateOne({ _id: admin._id }, { $set: { "sessions.0.mfa": false } });
   assert.equal((await call("", token)).status, 401);
+});
+
+test("operator enrollment, recovery and password reset never grant a password-only admin session", async () => {
+  const email = "maintenance@example.com";
+  const operator = "offline-operator-fixture";
+  process.env.AUTH_OPERATOR_SHA256 = createHash("sha256").update(operator).digest("hex");
+  const admin = await User.create({ name: "Maintainer", email, password, isAdmin: true });
+  const resetLimit = () => User.updateOne({ _id: admin._id }, { $unset: { maintenanceAt: 1 } });
+  const read = () => User.findById(admin._id).select("+factor +sessions");
+  const verifyNew = async bytes => {
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    const h = createHmac("sha1", bytes).update(counter).digest();
+    return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
+  };
+  const options = { email, password, verifyNew };
+  await assert.rejects(maintainAccount({ ...options, action: "enroll", verifyNew: async () => "bad" }));
+  assert.equal((await read()).factor, undefined);
+  await assert.rejects(maintainAccount({ ...options, action: "enroll" }), /try again later/);
+  await resetLimit();
+  await maintainAccount({ ...options, action: "enroll" });
+  const original = (await read()).factor;
+  assert.ok(original);
+  for (const action of ["replace", "recover", "enroll"]) {
+    await resetLimit();
+    await assert.rejects(maintainAccount({ ...options, action, code: "bad" }));
+    assert.equal((await read()).factor, original);
+  }
+  await resetLimit();
+  await maintainAccount({ ...options, action: "recover", operator });
+  const recovered = (await read()).factor;
+  assert.notEqual(recovered, original);
+  assert.equal((await login(email)).status, 401);
+  await resetLimit();
+  await maintainAccount({ action: "reset-password", email, operator, newPassword: "independent-password" });
+  assert.equal((await read()).factor, recovered);
+  assert.equal((await call("/login", null, { email, password: "independent-password" })).status, 401);
+});
+
+test("access is bearer-only and refresh attempts are limited", async () => {
+  const server = await listen();
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/users/refresh`, {
+      method: "POST", headers: { Cookie: "token=test" },
+    });
+    assert.equal(response.status, 401);
+    for (let i = 0; i < 59; i++) assert.equal((await refresh("bad", server)).status, 401);
+    assert.equal((await refresh("bad", server)).status, 429);
+  } finally { server.close(); }
 });

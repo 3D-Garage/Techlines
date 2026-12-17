@@ -1,5 +1,5 @@
 import axios from "axios";
-import { storedUser, userLogin, userLogout } from "./redux/slices/user";
+import { storedUser, sessionRenewed, userLogout } from "./redux/slices/user";
 
 // No long-lived refresh credential. Only recent user input renews a live session.
 export function installSessionLifecycle(store) {
@@ -35,7 +35,7 @@ export function installSessionLifecycle(store) {
     } else if (account._id !== current()?._id) {
       window.location.reload();
     } else if (account.token !== current().token) {
-      store.dispatch(userLogin(account));
+      store.dispatch(sessionRenewed(account));
     }
   }
   window.addEventListener("storage", event => {
@@ -55,7 +55,7 @@ export function installSessionLifecycle(store) {
       });
       if (storedUser()?.token === account.token && current()?.token === account.token) {
         localStorage.setItem("userInfo", JSON.stringify(data));
-        store.dispatch(userLogin(data));
+        store.dispatch(sessionRenewed(data));
       }
     } catch {
       // A 401 clears state through the interceptor. Transient errors never extend expiry.

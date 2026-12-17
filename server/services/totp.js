@@ -44,6 +44,7 @@ export function matchStep(secret, code, now = Date.now()) {
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
   const current = Math.floor(now / 30000);
   for (const step of [current, current - 1, current + 1]) {
+    if (step < 0) continue;
     const bytes = Buffer.alloc(8);
     bytes.writeBigUInt64BE(BigInt(step));
     const hash = createHmac("sha1", secret).update(bytes).digest();

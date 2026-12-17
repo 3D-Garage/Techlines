@@ -21,6 +21,7 @@ const userSchema = new mongoose.Schema(
       select: false, default: undefined,
     },
     factor: { type: String, select: false },
+    maintenanceAt: { type: Date, select: false },
     factorStep: { type: Number, select: false },
     isAdmin: {
       type: Boolean,

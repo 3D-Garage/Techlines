@@ -26,6 +26,9 @@ export const userSlice = createSlice({
     setLoading: (state) => {
       state.loading = true;
     },
+    sessionRenewed: (state, { payload }) => {
+      if (state.userInfo?._id === payload._id) state.userInfo = payload;
+    },
     userLogin: (state, { payload }) => {
       state.userInfo = payload;
       state.error = null;
@@ -59,7 +62,7 @@ export const userSlice = createSlice({
   },
 });
 
-export const { setError, setLoading, userLogin, userLogout, updateUserProfile, resetUpdate, setUserOrders } =
+export const { setError, setLoading, sessionRenewed, userLogin, userLogout, updateUserProfile, resetUpdate, setUserOrders } =
   userSlice.actions;
 export default userSlice.reducer;
 
