@@ -145,6 +145,7 @@
     "yourPassword": "Jelszó",
     "yourPassword2": "Jelszó",
     "password": "Jelszó",
+    "paymentUnverified": "A fizetés nem igazolható. Ellenőrizd a rendeléseidet, mielőtt újra fizetnél.",
     "paymentSuccessful": "Sikeres fizetés!",
     "yourOrderHasBeenSavedAndIs": "A rendelést rögzítettük és megkezdtük a feldolgozását.",
     "viewYourOrders": "Rendeléseim megtekintése",

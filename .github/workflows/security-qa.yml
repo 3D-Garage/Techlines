@@ -34,3 +34,25 @@ jobs:
       - run: npm run test --prefix client -- --watchAll=false --runInBand
         env:
           CI: "true"
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix client
+      - run: npm run build --prefix client
+      - run: npm exec --no -- playwright install --with-deps chromium
+      # Global setup serves client/build through Express with CSP enforced.
+      # Only test locations and outcomes go to the job summary.
+      - run: npm run test:browser -- --forbid-only --trace off --reporter=./scripts/ci-reporter.js

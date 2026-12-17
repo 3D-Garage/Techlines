@@ -17,7 +17,7 @@ const AuthenticatedCheckout = ({ userInfo }) => {
   const onPaymentSuccess = (order) => {
     dispatch(clearPurchasedCartItems(order.orderItems || []));
     dispatch(resetOrder());
-    navigate("/order-success");
+    navigate(`/order-success?id=${encodeURIComponent(order._id)}`, { replace: true });
   };
   const onPaymentError = (error) => toast({ description: localizeCheckoutError(error, ui), status: "error", isClosable: true });
   const checkout = useCheckout({ userId: userInfo._id, token: userInfo.token, onSuccess: onPaymentSuccess, onError: onPaymentError });

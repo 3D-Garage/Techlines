@@ -72,7 +72,9 @@ test("an invalid stored language falls back to Hungarian and account links follo
   await expect(page.locator("html")).toHaveAttribute("lang", "hu");
   await expect(menu.getByRole("menuitem", { name: "Rendeléseim" })).toHaveAttribute("href", "/your-orders");
   await expect(menu.getByRole("menuitem", { name: "Adminisztráció" })).toHaveAttribute("href", "/admin-console");
-  await page.keyboard.press("Escape");
+  // Chakra moves focus after the menu opens. Send Escape to the menu itself.
+  await menu.press("Escape");
+  await expect(account).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await account.click();
