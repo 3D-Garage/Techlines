@@ -36,6 +36,14 @@
     "rights": "Minden jog fenntartva."
   },
   "ui": {
+    "receiptEmail": "Visszaigazoló e-mail",
+    "receiptQueued": "Küldésre vár",
+    "receiptSending": "Küldés alatt",
+    "receiptSent": "SMTP átvette",
+    "receiptFailed": "Sikertelen küldés",
+    "receiptDisabled": "Kikapcsolva",
+    "receiptRetry": "Újrapróbálás",
+    "receiptNext": "Következő próbálkozás:",
     "orderSummary": "Rendelés összesítése",
     "subtotal": "Részösszeg",
     "shipping": "Szállítás",

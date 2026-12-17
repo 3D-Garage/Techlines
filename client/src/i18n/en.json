@@ -36,6 +36,14 @@
     "rights": "All rights reserved."
   },
   "ui": {
+    "receiptEmail": "Confirmation email",
+    "receiptQueued": "Queued",
+    "receiptSending": "Sending",
+    "receiptSent": "Accepted by SMTP",
+    "receiptFailed": "Delivery failed",
+    "receiptDisabled": "Disabled",
+    "receiptRetry": "Retry email",
+    "receiptNext": "Next attempt:",
     "orderSummary": "Order Summary",
     "subtotal": "Subtotal",
     "shipping": "Shipping",
