@@ -285,6 +285,7 @@
     "address": "Address",
     "status": "Status",
     "orderMarkedDelivered": "Order marked delivered.",
+    "archivedOn": "Archived on:",
     "showArchivedOrders": "Archived orders",
     "archiveEligibility": "Only paid and delivered orders can be archived.",
     "emptyOrderArchive": "No archived orders.",

@@ -136,16 +136,21 @@ const AdminConsoleScreen = () => {
             </Table></TableContainer>}
           </TabPanel>
           <TabPanel px="0">
-            <Checkbox mb="4" isChecked={showArchive} onChange={(event) => {
+            <Checkbox mb="4" isDisabled={loading} isChecked={showArchive} onChange={(event) => {
               const archived = event.target.checked;
               setShowArchive(archived);
               dispatch(getAllOrders(archived));
             }}>{ui.showArchivedOrders}</Checkbox>
             {!showArchive && <Text mb="3" fontSize="sm">{ui.archiveEligibility}</Text>}
             {showArchive && !loading && !error && !archivedOrders.length && <Text>{ui.emptyOrderArchive}</Text>}
-            <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.date}</Th><Th>{ui.customer}</Th><Th>{ui.address}</Th><Th>{ui.items}</Th><Th isNumeric>{ui.total}</Th><Th>{ui.status}</Th><Th /></Tr></Thead>
+            <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.order}</Th><Th>{ui.customer}</Th><Th>{ui.address}</Th><Th>{ui.items}</Th><Th isNumeric>{ui.total}</Th><Th>{ui.status}</Th><Th /></Tr></Thead>
               <Tbody>{(showArchive ? archivedOrders : orders).map((order) => <Tr key={order._id}>
-                <Td>{new Date(order.createdAt).toLocaleDateString(locale)}</Td><Td>{order.username}<br /><Text fontSize="xs">{order.email}</Text></Td>
+                <Td>
+                  <Text fontFamily="mono" fontSize="xs">{order._id}</Text>
+                  <Text mt="1">{new Date(order.createdAt).toLocaleDateString(locale)}</Text>
+                  {showArchive && order.archivedAt && <Text fontSize="xs">{ui.archivedOn} {new Date(order.archivedAt).toLocaleDateString(locale)}</Text>}
+                </Td>
+                <Td>{order.username}<br /><Text fontSize="xs">{order.email}</Text></Td>
                 <Td><OrderShippingDetails order={order} admin /></Td>
                 <Td>{order.orderItems.map((item) => <Text key={item._id}>{item.qty} × {item.name}</Text>)}</Td><Td isNumeric>{Number(order.totalPrice).toLocaleString("hu-HU")} Ft</Td>
                 <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge></Td>

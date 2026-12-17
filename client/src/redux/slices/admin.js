@@ -1,8 +1,14 @@
+import { userLogout } from "./user";
 import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = { loading: false, error: null, users: [], orders: [], archivedOrders: [] };
 
 const adminSlice = createSlice({
   name: "admin",
-  initialState: { loading: false, error: null, users: [], orders: [], archivedOrders: [] },
+  initialState,
+  extraReducers: (builder) => {
+    builder.addCase(userLogout, () => initialState);
+  },
   reducers: {
     setAdminLoading: (state) => {
       state.loading = true;

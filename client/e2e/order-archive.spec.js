@@ -42,6 +42,7 @@ test("admin can archive after delivery and restore both completed and legacy ord
   await archive.click();
   await expect(buyer).toHaveCount(0);
   await toggle.click();
+  await expect(old.getByText(/Archiválva:/)).toBeVisible();
   await expect(old.getByRole("button", { name: "Kézbesítve" })).toHaveCount(0);
   await buyer.getByRole("button", { name: "Visszaállítás" }).click();
   await expect(buyer).toHaveCount(0);
@@ -55,4 +56,20 @@ test("admin can archive after delivery and restore both completed and legacy ord
     "PUT /api/orders/paid", "DELETE /api/orders/paid",
     "POST /api/orders/paid/restore", "POST /api/orders/legacy/restore",
   ]);
+});
+
+test("customers still see archived purchases in their own history", async ({ page }) => {
+  const id = "507f1f77bcf86cd799439013";
+  await page.addInitScript(userId => {
+    localStorage.setItem("userInfo", JSON.stringify({ _id: userId, token: "customer-token", name: "Buyer" }));
+    localStorage.setItem("techlines.language", "en");
+  }, id);
+  await page.route(`**/api/users/${id}`, route => route.fulfill({ json: [{
+    _id: "archived-purchase", createdAt: "2026-10-05T12:00:00Z", archivedAt: "2026-10-12T12:00:00Z",
+    orderItems: [{ _id: "item", qty: 1, name: "Bracket" }], totalPrice: 2490, isDelivered: true,
+  }] }));
+  await page.goto("/your-orders");
+  const row = page.getByRole("row").filter({ hasText: "archived-purchase" });
+  await expect(row.getByText("1 × Bracket")).toBeVisible();
+  await expect(row.getByRole("button", { name: /restore|archive/i })).toHaveCount(0);
 });

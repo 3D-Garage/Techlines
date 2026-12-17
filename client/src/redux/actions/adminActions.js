@@ -18,9 +18,12 @@ export const deleteUser = (id) => async (dispatch, getState) => {
 };
 
 export const getAllOrders = (archived = false) => async (dispatch, getState) => {
+  if (archived) dispatch(setArchivedOrders([]));
   dispatch(setAdminLoading());
+  const session = getState().user.userInfo;
   try {
     const { data } = await axios.get(archived ? "/api/orders?archived=true" : "/api/orders", authConfig(getState));
+    if (getState().user.userInfo !== session) return;
     dispatch(archived ? setArchivedOrders(data) : setOrders(data));
   }
   catch (error) { dispatch(setAdminError(messageFor(error))); }
@@ -37,7 +40,6 @@ export const restoreOrder = (id) => async (dispatch, getState) => {
   try {
     await axios.post(`/api/orders/${id}/restore`, {}, authConfig(getState));
     dispatch(removeOrder(id));
-    await dispatch(getAllOrders());
   } catch (error) {
     dispatch(setAdminError(messageFor(error)));
     throw error;
