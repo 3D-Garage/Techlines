@@ -1,5 +1,5 @@
 import HttpError from "../services/HttpError.js";
-import jwt from "jsonwebtoken";
+import { verifyAccess } from "../services/sessions.js";
 import asyncHandler from "express-async-handler";
 import User from "../models/User.js";
 
@@ -14,23 +14,23 @@ const protectRoute = asyncHandler(async (req, _res, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.TOKEN_SECRET);
+    decoded = verifyAccess(token);
   } catch {
     throw new HttpError("Not authorized, token failed.", 401);
   }
-  if (typeof decoded?.id !== "string" || !decoded.id) {
-    throw new HttpError("Not authorized, token failed.", 401);
+  const user = await User.findById(decoded.id).select("-password +sessions");
+  const session = user?.sessions?.find(item => item.sid === decoded.sid);
+  if (!session || String(user._id) !== decoded.id || !(session.until > new Date()) ||
+      (user.isAdmin === true) !== session.mfa) {
+    throw new HttpError("Not authorized, session expired.", 401);
   }
-
-  req.user = await User.findById(decoded.id).select("-password");
-  if (!req.user) {
-    throw new HttpError("Not authorized, user not found.", 401);
-  }
+  req.session = session;
+  req.user = user;
   next();
 });
 
 const admin = (req, _res, next) => {
-  if (req.user?.isAdmin === true) {
+  if (req.user?.isAdmin === true && req.session?.mfa === true) {
     return next();
   }
 

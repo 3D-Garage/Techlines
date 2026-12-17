@@ -58,7 +58,9 @@ export function createApp({ storefrontDirectory, cspMode = process.env.STOREFRON
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
   const ordersLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60 });
 
-  app.use("/api/users/login", loginLimiter);
+  app.use("/api/users/login", loginLimiter); // Also covers all admin TOTP attempts.
+  app.use("/api/users/refresh", rateLimit({ windowMs: 60000, max: 60 }));
+  app.use("/api/users/profile", rateLimit({ windowMs: 15 * 60000, max: 30 }));
   app.use("/api/orders", ordersLimiter);
 
   // This router applies its submission limiter before parsing either JSON or multipart.
