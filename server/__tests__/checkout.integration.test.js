@@ -2,6 +2,7 @@ import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import express from "express";
+import { createApp } from "../app.js";
 import jwt from "jsonwebtoken";
 import { MongoMemoryReplSet, MongoMemoryServer } from "mongodb-memory-server";
 import { resolve } from "node:path";
@@ -19,7 +20,7 @@ import userRoutes from "../routes/userRoutes.js";
 import shippingRoutes from "../routes/shippingRoutes.js";
 import { __setFoxpostDirectory, createFoxpostDirectory } from "../services/foxpostService.js";
 import { errorHandler } from "../middleware/errorMiddleware.js";
-import { initializeCheckout, reconcilePending, requireCheckoutReady, __setPayPalService, processCheckout } from "../services/checkoutService.js";
+import { startCheckoutWorker, initializeCheckout, reconcilePending, requireCheckoutReady, __setPayPalService, processCheckout } from "../services/checkoutService.js";
 
 let mongo, server, base, product, owner, other, admin;
 let providerOrders, creationKeys, captureKeys, captureCalls, createCalls, mode, createPayloads;
@@ -787,6 +788,50 @@ test("startup collision preflight and incomplete configuration disable payment w
     assert.equal(createCalls, 0);
   } finally { process.env.PAYPAL_MERCHANT_ID = merchant; await initializeCheckout(); }
 });
+test("HTTP readiness gates payment through startup, worker failure, recovery and shutdown", async (t) => {
+  const appServer = createApp().listen(0, "127.0.0.1");
+  await new Promise(resolve => appServer.once("listening", resolve));
+  const get = path => fetch(`http://127.0.0.1:${appServer.address().port}${path}`);
+  const check = async ready => {
+    const live = await get("/health/live");
+    assert.equal(live.status, 200);
+    assert.deepEqual(await live.json(), { live: true });
+    const health = await get("/health/ready");
+    assert.equal(health.status, ready ? 200 : 503);
+    assert.equal(health.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await health.json(), { ready });
+    const client = await get("/api/paypal/client-id");
+    assert.equal(client.status, health.status);
+    assert.equal(client.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await client.json(), ready ? { clientId: "test-client" } : { message: "PayPal is not configured." });
+    if (!ready) assert.equal((await api("/api/paypal/create-order", { body: input() })).status, 503);
+  };
+  let stop, poll;
+  const authenticate = async () => "fake-token";
+  try {
+    await assert.rejects(startCheckoutWorker({ authenticate: async () => { throw new Error("OAuth rejected"); } }), /OAuth rejected/);
+    await check(false);
+    await assert.rejects(startCheckoutWorker({ authenticate, schedule: () => { throw new Error("schedule failed"); } }), /schedule failed/);
+    await check(false);
+    const find = t.mock.method(CheckoutAttempt, "find", () => { throw new Error("poll failed"); });
+    stop = await startCheckoutWorker({ authenticate, schedule: tick => {
+      poll = tick;
+      return setInterval(tick, 60000);
+    } });
+    await check(false);
+    find.mock.restore();
+    await poll();
+    await check(true);
+    stop();
+    await check(false);
+    assert.equal(createCalls, 0);
+  } finally {
+    stop?.();
+    await new Promise(resolve => appServer.close(resolve));
+    await initializeCheckout();
+  }
+});
+
 test("a real standalone MongoDB cannot enable checkout", async () => {
   const standalone = await MongoMemoryServer.create({ binary: { downloadDir: resolve(".test-artifacts/mongodb") } });
   try {

@@ -31,7 +31,7 @@ const sdk = `window.paypal = { Buttons: function(options) {
   };
 } };`;
 
-async function setup(page, { active = null, completed = false } = {}) {
+async function setup(page, { active = null, completed = false, unavailable = false } = {}) {
   const state = { completed, creates: [], confirms: [], cancels: [], lookups: 0, status: active?.status || "PROCESSING", rejection: null, listFailure: false, quoteFailure: false, saved: active, liveQuote: null, listCalls: 0, savedRequestId: null, loseCreationResponse: false, cancelFailure: false, createdCheckouts: 0 };
   await page.addInitScript(({ userId, key, active }) => {
     if (sessionStorage.getItem("checkout-test-initialized")) return;
@@ -55,7 +55,10 @@ async function setup(page, { active = null, completed = false } = {}) {
       if (state.listFailure) { status = 503; data = { message: "List unavailable" }; }
       else data = { lockers: [locker, secondLocker] };
     }
-    else if (path === "/api/paypal/client-id") data = { clientId: "test-client" };
+    else if (path === "/api/paypal/client-id") {
+      status = unavailable ? 503 : 200;
+      data = unavailable ? { message: "Unavailable" } : { clientId: "test-client" };
+    }
     else if (path === "/api/paypal/create-order") {
       state.creates.push(route.request().postDataJSON());
       if (state.saved && state.savedRequestId === route.request().postDataJSON().requestId) data = state.saved;
@@ -538,4 +541,16 @@ test("receipt requires a verified paid order owned by the current customer (#38)
   await expect(success).toBeVisible();
   await expect(page.getByText(new RegExp(orderId))).toBeVisible();
   await expect(page.getByText(/Végösszeg: 2\s?490 Ft/)).toBeVisible();
+});
+
+test("unavailable checkout hides the payment button and never loads the SDK (#40)", async ({ page }) => {
+  let sdkRequests = 0;
+  page.on("request", request => {
+    if (request.url().startsWith("https://www.paypal.com/sdk/js")) sdkRequests++;
+  });
+  const state = await setup(page, { unavailable: true });
+  await expect(page.getByText("A PayPal jelenleg nem érhető el.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Test PayPal approval" })).toHaveCount(0);
+  expect(sdkRequests).toBe(0);
+  expect(state.creates).toHaveLength(0);
 });

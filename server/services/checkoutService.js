@@ -1,3 +1,4 @@
+import { validatePayPalConfig } from "../config/paypal.js";
 import HttpError from "./HttpError.js";
 import mongoose from "mongoose";
 import { createHash, randomUUID } from "node:crypto";
@@ -14,19 +15,29 @@ import { normalizeRecipientPhone, resolveFoxpostLocker, lockerShippingAddress } 
 const WINDOW = 30 * 60 * 1000;
 const LEASE = 120 * 1000;
 const terminal = new Set(["COMPLETED", "FAILED", "EXPIRED"]);
-let ready = false;
+let initialized = false;
+let workerHealthy = false;
 let provider = paypal;
 export const __setPayPalService = (service) => { provider = service || paypal; };
 const fail = (message, statusCode) => new HttpError(message, statusCode);
 const shippingAddressError = (message, code) => Object.assign(fail(message, 400), { code });
+function storageReady() {
+  return initialized && mongoose.connection.readyState === 1;
+}
+
+export function isCheckoutReady() {
+  return storageReady() && workerHealthy;
+}
+
 export function requireCheckoutReady() {
-  if (!ready || mongoose.connection.readyState !== 1) throw fail("Checkout is temporarily unavailable.", 503);
+  if (!isCheckoutReady()) throw fail("Checkout is temporarily unavailable.", 503);
 }
 
 // Never drop existing indexes. Detect collisions before adding any unique index.
-export async function initializeCheckout() {
-  ready = false;
-  if (!process.env.PAYPAL_MERCHANT_ID || !process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET) throw new Error("PayPal configuration is incomplete (client, secret, merchant ID required)");
+export async function initializeCheckout({ managed = false } = {}) {
+  initialized = false;
+  workerHealthy = false;
+  validatePayPalConfig();
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== "isdbgrid") throw new Error("Checkout requires a MongoDB replica set or sharded cluster");
   for (const model of [Order, CheckoutAttempt, CheckoutRequest]) {
@@ -49,7 +60,9 @@ export async function initializeCheckout() {
   await transaction(async (session) => {
     await CheckoutAttempt.updateOne({ _id: new mongoose.Types.ObjectId() }, { $set: { issue: "probe" } }, { session });
   });
-  ready = true;
+  initialized = true;
+  // Standalone scripts drive reconciliation themselves. The HTTP server waits for its worker.
+  workerHealthy = !managed;
 }
 
 async function transaction(callback) {
@@ -295,8 +308,12 @@ async function finalize(attempt, order, capture) {
 
 // All entry points (HTTP, restart worker, admin) share the same durable lease.
 // A provider error is uncertain: never release stock from an HTTP status alone.
-export async function processCheckout(id, { queryOnly = false } = {}) {
+export async function processCheckout(id, options) {
   requireCheckoutReady();
+  return processAttempt(id, options);
+}
+
+async function processAttempt(id, { queryOnly = false } = {}) {
   let attempt = await claim(id);
   if (!attempt) return;
   try {
@@ -347,25 +364,40 @@ export async function processCheckout(id, { queryOnly = false } = {}) {
 }
 
 export async function reconcilePending() {
-  requireCheckoutReady();
+  // A failed poll blocks new payments but must not block the next recovery poll.
+  if (!storageReady()) throw fail("Checkout is temporarily unavailable.", 503);
   const attempts = await CheckoutAttempt.find({ status: { $nin: [...terminal] }, nextCheckAt: { $lte: new Date() } }).select("_id status").sort({ nextCheckAt: 1 }).limit(100);
   for (let index = 0; index < attempts.length; index += 4) {
     // Bounded concurrency prevents a slow provider lookup from blocking every payment.
-    const results = await Promise.allSettled(attempts.slice(index, index + 4).map((attempt) => processCheckout(attempt._id, { queryOnly: attempt.status === "REVIEW" })));
-    if (results.some((result) => result.status === "rejected")) console.error("Checkout reconciliation database operation failed");
+    const results = await Promise.allSettled(attempts.slice(index, index + 4).map((attempt) => processAttempt(attempt._id, { queryOnly: attempt.status === "REVIEW" })));
+    if (results.some((result) => result.status === "rejected")) throw new Error("Checkout reconciliation database operation failed");
   }
 }
-export function startCheckoutWorker() {
+export async function startCheckoutWorker({ authenticate = paypal.getAccessToken, schedule = setInterval } = {}) {
+  await initializeCheckout({ managed: true });
+  await authenticate();
+  let stopped = false;
   let running = false;
   const tick = async () => {
-    if (running) return;
+    if (running || stopped) return;
     running = true;
-    try { await reconcilePending(); }
-    catch (_error) { console.error("Checkout reconciliation unavailable"); }
-    finally { running = false; }
+    try {
+      await reconcilePending();
+      if (!stopped) workerHealthy = true;
+    } catch {
+      workerHealthy = false;
+      console.error("Checkout reconciliation unavailable");
+    } finally {
+      running = false;
+    }
   };
-  void tick();
-  const timer = setInterval(tick, 60000);
+  // Do not publish readiness until scheduling succeeds and the first poll completes.
+  const timer = schedule(tick, 60000);
   timer.unref();
-  return () => clearInterval(timer);
+  void tick();
+  return () => {
+    stopped = true;
+    workerHealthy = false;
+    clearInterval(timer);
+  };
 }

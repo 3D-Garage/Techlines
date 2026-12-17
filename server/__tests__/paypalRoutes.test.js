@@ -232,13 +232,13 @@ test("standalone capture is retired without contacting PayPal", async () => {
   assert.equal(res.statusCode, 410);
 });
 
-test("getPayPalClientIdHandler returns the configured public client id", () => {
+test("a client ID alone cannot enable payment", () => {
   const previousClientId = process.env.PAYPAL_CLIENT_ID;
   process.env.PAYPAL_CLIENT_ID = "public-client-id";
   const { req, res } = mockReqRes();
   getPayPalClientIdHandler(req, res);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.payload, { clientId: "public-client-id" });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.payload.clientId, undefined);
   if (previousClientId === undefined) delete process.env.PAYPAL_CLIENT_ID;
   else process.env.PAYPAL_CLIENT_ID = previousClientId;
 });

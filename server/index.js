@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import connectToDatabase from "./database.js";
 import { getCustomOrderConfig } from "./config/customOrders.js";
-import { initializeCheckout, startCheckoutWorker } from "./services/checkoutService.js";
+import { startCheckoutWorker } from "./services/checkoutService.js";
 import { createApp } from "./app.js";
 import { startCustomOrderCleanupWorker } from "./services/customOrderStorage.js";
 
@@ -15,10 +15,9 @@ getCustomOrderConfig();
 await connectToDatabase();
 startCustomOrderCleanupWorker();
 try {
-  await initializeCheckout();
-  startCheckoutWorker();
-} catch (error) {
-  console.error(`Checkout disabled: ${error.message}`);
+  await startCheckoutWorker();
+} catch {
+  console.error("Checkout disabled. Check PayPal configuration, database prerequisites and worker startup.");
 }
 
 const port = process.env.PORT || 5000;
