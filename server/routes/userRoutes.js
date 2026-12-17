@@ -121,7 +121,8 @@ const getUserOrders = asyncHandler(async (req, res) => {
     throw new HttpError("Orders not found.", 404);
   }
 
-  const orders = await Order.find({ user: req.params.id, archivedAt: { $exists: false } }).sort({ createdAt: -1 });
+  // Archiving only changes the admin work queue, never the customer’s order history.
+  const orders = await Order.find({ user: req.params.id }).sort({ createdAt: -1 });
   res.json(orders);
 });
 

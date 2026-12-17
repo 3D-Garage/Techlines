@@ -18,17 +18,40 @@ export const confirmOrder = asyncHandler(async (req, res) => {
   if (result.status === "COMPLETED" && result.order) return res.json(result.order);
   return res.status(["FAILED", "EXPIRED"].includes(result.status) ? 409 : 202).json(result);
 });
-export const getOrders = asyncHandler(async (_req, res) => res.json(await Order.find({ archivedAt: { $exists: false } }).sort({ createdAt: -1 })));
+export const getOrders = asyncHandler(async (req, res) => {
+  const archived = req.query.archived === "true";
+  const orders = await Order.find({ archivedAt: { $exists: archived } })
+    .sort(archived ? { archivedAt: -1 } : { createdAt: -1 });
+  res.json(orders);
+});
 export const getOrder = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) { throw new HttpError("Order not found.", 404); }
   const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
   if (!order) { throw new HttpError("Order not found.", 404); }
   res.json(order);
 });
+// Keep the state check and the write atomic, including concurrent admin requests.
+async function updateArchive(id, restore) {
+  if (!mongoose.isObjectIdOrHexString(id)) throw new HttpError("Order not found.", 404);
+  const filter = restore
+    ? { archivedAt: { $exists: true } }
+    : {
+        archivedAt: { $exists: false },
+        paymentStatus: "COMPLETED", paidAt: { $ne: null },
+        isDelivered: true, deliveredAt: { $ne: null },
+      };
+  const change = restore ? { $unset: { archivedAt: 1 } } : { $set: { archivedAt: new Date() } };
+  const order = await Order.findOneAndUpdate({ _id: id, ...filter }, change, { new: true, projection: { _id: 1 } });
+  if (order) return { _id: order._id };
+  if (!await Order.exists({ _id: id })) throw new HttpError("Order not found.", 404);
+  throw new HttpError(restore ? "Order is not archived." : "Only paid and delivered active orders can be archived.", 409);
+}
+
 export const deleteOrder = asyncHandler(async (req, res) => {
-  const order = await Order.findByIdAndUpdate(req.params.id, { $set: { archivedAt: new Date() } }, { new: true });
-  if (!order) { throw new HttpError("Order not found.", 404); }
-  res.json({ _id: order._id });
+  res.json(await updateArchive(req.params.id, false));
+});
+export const restoreOrder = asyncHandler(async (req, res) => {
+  res.json(await updateArchive(req.params.id, true));
 });
 export const setDelivered = asyncHandler(async (req, res) => {
   const order = await Order.findById(req.params.id);
@@ -44,5 +67,6 @@ export const setDelivered = asyncHandler(async (req, res) => {
 });
 orderRoutes.route("/").post(createOrder).get(protectRoute, admin, getOrders);
 orderRoutes.post("/confirm", protectRoute, confirmOrder);
+orderRoutes.post("/:id/restore", protectRoute, admin, restoreOrder);
 orderRoutes.route("/:id").get(protectRoute, getOrder).delete(protectRoute, admin, deleteOrder).put(protectRoute, admin, setDelivered);
 export default orderRoutes;

@@ -735,6 +735,7 @@ test("admin stale inventory edits conflict and product/order archives preserve s
   const updated = await api(`/api/products/${product._id}`, { user: admin, method: "PUT", body: { stock: 10, inventoryVersion: 1 } });
   assert.equal(updated.status, 200);
   assert.equal((await api(`/api/products/${product._id}`, { user: admin, method: "DELETE" })).status, 200);
+  assert.equal((await api(`/api/orders/${paid.data._id}`, { user: admin, method: "PUT", body: {} })).status, 200);
   assert.equal((await api(`/api/orders/${paid.data._id}`, { user: admin, method: "DELETE" })).status, 200);
   assert.equal((await confirm(attempt)).status, 200);
   assert.equal((await create()).checkoutId, attempt.checkoutId);
@@ -857,4 +858,53 @@ test("a real standalone MongoDB cannot enable checkout", async () => {
     await mongoose.connect(mongo.getUri(), { dbName: `checkout_test_${process.pid}`, autoIndex: false });
     await initializeCheckout();
   }
+});
+
+test("admin archive requires delivery, preserves customer history and allows one atomic restore", async () => {
+  const attempt = await create();
+  approve(attempt);
+  const { data: paid } = await confirm(attempt);
+  const path = `/api/orders/${paid._id}`;
+  const archive = () => api(path, { user: admin, method: "DELETE" });
+  const restore = () => api(`${path}/restore`, { user: admin, body: {} });
+  const ids = async url => (await api(url, { user: admin })).data.map(order => order._id);
+  const history = `/api/users/${owner._id}`;
+  assert.equal((await archive()).status, 409);
+  assert.equal((await restore()).status, 409);
+  assert.deepEqual(await ids("/api/orders"), [paid._id]);
+  assert.deepEqual(await ids("/api/orders?archived=true"), []);
+  assert.equal((await api("/api/orders?archived=true", { user: other })).status, 403);
+  assert.equal((await api(path, { user: admin, method: "PUT", body: {} })).status, 200);
+  assert.equal((await api(path, { method: "DELETE" })).status, 403);
+  assert.deepEqual((await Promise.all([archive(), archive()])).map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual(await ids("/api/orders"), []);
+  assert.deepEqual(await ids("/api/orders?archived=true"), [paid._id]);
+  assert.deepEqual((await api(history)).data.map(order => order._id), [paid._id]);
+  assert.equal((await api(history, { user: other })).status, 404);
+  assert.equal((await api(path, { user: other })).status, 404);
+  assert.equal((await api(`${path}/restore`, { body: {} })).status, 403);
+  assert.equal((await api(`${path}/restore`, { user: null, body: {} })).status, 401);
+  assert.deepEqual((await Promise.all([restore(), restore()])).map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual(await ids("/api/orders"), [paid._id]);
+  assert.deepEqual(await ids("/api/orders?archived=true"), []);
+  const restored = (await api(path)).data;
+  assert.equal(restored.archivedAt, undefined);
+  assert.equal(restored.isDelivered, true);
+  assert.equal(restored.paypalCaptureId, paid.paypalCaptureId);
+  assert.equal(captureCalls, 1);
+  assert.equal((await Product.findById(product._id)).stock, 2);
+});
+
+test("mistakenly archived in-progress orders can be restored and delivered", async () => {
+  const attempt = await create();
+  approve(attempt);
+  const { data: paid } = await confirm(attempt);
+  const path = `/api/orders/${paid._id}`;
+  await Order.updateOne({ _id: paid._id }, { $set: { archivedAt: new Date() } });
+  assert.equal((await api(`${path}/restore`, { user: admin, body: {} })).status, 200);
+  assert.equal((await api(path, { user: admin, method: "DELETE" })).status, 409);
+  assert.equal((await api(path, { user: admin, method: "PUT", body: {} })).status, 200);
+  await Order.updateOne({ _id: paid._id }, { $set: { paymentStatus: "PENDING" } });
+  assert.equal((await api(path, { user: admin, method: "DELETE" })).status, 409);
+  assert.equal((await api("/api/orders/invalid/restore", { user: admin, body: {} })).status, 404);
 });

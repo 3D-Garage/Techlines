@@ -14,10 +14,13 @@ import axios from "axios";
 import OrderShippingDetails from "../components/OrderShippingDetails";
 import {
   createAdminProduct, deleteAdminProduct, deleteOrder, deleteUser, getAllOrders, getAllUsers,
-  removeReview, setDelivered, updateAdminProduct,
+  removeReview, restoreOrder, setDelivered, updateAdminProduct,
 } from "../redux/actions/adminActions";
 
 const emptyProduct = { name: "", image: "", brand: "", category: "", description: "", price: "", stock: "", productIsNew: false };
+
+const canArchive = (order) => order.paymentStatus === "COMPLETED" && order.paidAt
+  && order.isDelivered && order.deliveredAt && !order.archivedAt;
 
 const AdminConsoleScreen = () => {
   const { messages: { ui }, locale } = useLocale();
@@ -26,7 +29,8 @@ const AdminConsoleScreen = () => {
   const toast = useToast();
   const modal = useDisclosure();
   const { userInfo } = useSelector((state) => state.user);
-  const { users, orders, loading, error } = useSelector((state) => state.admin);
+  const [showArchive, setShowArchive] = useState(false);
+  const { users, orders, archivedOrders, loading, error } = useSelector((state) => state.admin);
   const { products } = useSelector((state) => state.products);
   const [form, setForm] = useState(emptyProduct);
   const [editingId, setEditingId] = useState(null);
@@ -132,13 +136,35 @@ const AdminConsoleScreen = () => {
             </Table></TableContainer>}
           </TabPanel>
           <TabPanel px="0">
+            <Checkbox mb="4" isChecked={showArchive} onChange={(event) => {
+              const archived = event.target.checked;
+              setShowArchive(archived);
+              dispatch(getAllOrders(archived));
+            }}>{ui.showArchivedOrders}</Checkbox>
+            {!showArchive && <Text mb="3" fontSize="sm">{ui.archiveEligibility}</Text>}
+            {showArchive && !loading && !error && !archivedOrders.length && <Text>{ui.emptyOrderArchive}</Text>}
             <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.date}</Th><Th>{ui.customer}</Th><Th>{ui.address}</Th><Th>{ui.items}</Th><Th isNumeric>{ui.total}</Th><Th>{ui.status}</Th><Th /></Tr></Thead>
-              <Tbody>{orders.map((order) => <Tr key={order._id}>
+              <Tbody>{(showArchive ? archivedOrders : orders).map((order) => <Tr key={order._id}>
                 <Td>{new Date(order.createdAt).toLocaleDateString(locale)}</Td><Td>{order.username}<br /><Text fontSize="xs">{order.email}</Text></Td>
                 <Td><OrderShippingDetails order={order} admin /></Td>
                 <Td>{order.orderItems.map((item) => <Text key={item._id}>{item.qty} × {item.name}</Text>)}</Td><Td isNumeric>{Number(order.totalPrice).toLocaleString("hu-HU")} Ft</Td>
                 <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge></Td>
-                <Td>{!order.isDelivered && <Button size="xs" colorScheme="purple" mr="2" isDisabled={order.paymentStatus !== "COMPLETED" || !order.checkoutId} onClick={() => run(setDelivered(order._id), ui.orderMarkedDelivered)}>{ui.delivered}</Button>}<Button size="xs" colorScheme="red" variant="outline" onClick={() => askAndRun(ui.archiveThisOrder, deleteOrder(order._id), ui.orderArchived)}>{ui.archive}</Button></Td>
+                <Td>
+                  {showArchive ? (
+                    <Button size="xs" colorScheme="purple" isDisabled={loading}
+                      onClick={() => askAndRun(ui.restoreThisOrder, restoreOrder(order._id), ui.orderRestored)}>
+                      {ui.restoreOrder}
+                    </Button>
+                  ) : (
+                    <>
+                      {!order.isDelivered && <Button size="xs" colorScheme="purple" mr="2"
+                        isDisabled={loading || order.paymentStatus !== "COMPLETED" || !order.checkoutId}
+                        onClick={() => run(setDelivered(order._id), ui.orderMarkedDelivered)}>{ui.delivered}</Button>}
+                      <Button size="xs" variant="outline" isDisabled={loading || !canArchive(order)}
+                        onClick={() => askAndRun(ui.archiveThisOrder, deleteOrder(order._id), ui.orderArchived)}>{ui.archive}</Button>
+                    </>
+                  )}
+                </Td>
               </Tr>)}</Tbody>
             </Table></TableContainer>
           </TabPanel>

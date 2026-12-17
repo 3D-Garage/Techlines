@@ -1,0 +1,58 @@
+import { test, expect } from "@playwright/test";
+
+test("admin can archive after delivery and restore both completed and legacy orders (#44)", async ({ page }) => {
+  const date = "2026-10-05T12:00:00Z";
+  const paid = {
+    _id: "paid", username: "Test buyer", createdAt: date, totalPrice: 2490,
+    checkoutId: "checkout", paymentStatus: "COMPLETED", paidAt: date, isDelivered: false,
+    orderItems: [{ _id: "one", name: "Bracket", qty: 1 }],
+  };
+  const legacy = { ...paid, _id: "legacy", username: "Legacy buyer", archivedAt: date };
+  const orders = [paid, legacy];
+  const actions = [];
+  await page.addInitScript(() => localStorage.setItem("userInfo", JSON.stringify({
+    _id: "admin", name: "Test Admin", token: "admin-token", isAdmin: true,
+  })));
+  page.on("dialog", dialog => dialog.accept());
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/orders")) return route.fulfill({ json: [] });
+    expect(request.headers().authorization).toBe("Bearer admin-token");
+    if (request.method() === "GET") {
+      const archived = url.searchParams.get("archived") === "true";
+      return route.fulfill({ json: orders.filter(order => Boolean(order.archivedAt) === archived) });
+    }
+    const order = orders.find(item => url.pathname.split("/")[3] === item._id);
+    actions.push(request.method() + " " + url.pathname);
+    if (request.method() === "PUT") Object.assign(order, { isDelivered: true, deliveredAt: date });
+    if (request.method() === "DELETE") order.archivedAt = date;
+    if (request.method() === "POST") delete order.archivedAt;
+    await route.fulfill({ json: order });
+  });
+  await page.goto("/admin-console");
+  await page.getByRole("tab", { name: "Rendelések", exact: true }).click();
+  const buyer = page.getByRole("row").filter({ hasText: "Test buyer" });
+  const old = page.getByRole("row").filter({ hasText: "Legacy buyer" });
+  const archive = buyer.getByRole("button", { name: "Archiválás" });
+  const toggle = page.getByText("Archivált rendelések", { exact: true });
+  await expect(archive).toBeDisabled();
+  await buyer.getByRole("button", { name: "Kézbesítve" }).click();
+  await expect(archive).toBeEnabled();
+  await archive.click();
+  await expect(buyer).toHaveCount(0);
+  await toggle.click();
+  await expect(old.getByRole("button", { name: "Kézbesítve" })).toHaveCount(0);
+  await buyer.getByRole("button", { name: "Visszaállítás" }).click();
+  await expect(buyer).toHaveCount(0);
+  await old.getByRole("button", { name: "Visszaállítás" }).click();
+  await expect(page.getByText("Nincs archivált rendelés.")).toBeVisible();
+  await toggle.click();
+  await expect(archive).toBeEnabled();
+  await expect(old.getByRole("button", { name: "Archiválás" })).toBeDisabled();
+  await expect(old.getByRole("button", { name: "Kézbesítve" })).toBeEnabled();
+  expect(actions).toEqual([
+    "PUT /api/orders/paid", "DELETE /api/orders/paid",
+    "POST /api/orders/paid/restore", "POST /api/orders/legacy/restore",
+  ]);
+});
