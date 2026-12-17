@@ -1,3 +1,4 @@
+import { fixtureFetch } from "./fixtures/paypalFetch.js";
 import { before, after, beforeEach, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -126,20 +127,19 @@ async function usePayPalRest(t) {
   const mock = paypal.listen(0, "127.0.0.1");
   await once(mock, "listening");
 
-  const previousUrl = process.env.PAYPAL_BASE_URL;
-  process.env.PAYPAL_BASE_URL = `http://127.0.0.1:${mock.address().port}`;
+  const port = mock.address().port;
+  t.mock.method(globalThis, "fetch", fixtureFetch(port));
   __setPayPalService(null);
   t.after(async () => {
-    if (previousUrl === undefined) delete process.env.PAYPAL_BASE_URL;
-    else process.env.PAYPAL_BASE_URL = previousUrl;
     mock.closeAllConnections();
     await new Promise((resolve) => mock.close(resolve));
   });
+  return port;
 }
 
-async function startSecondCheckoutApp(t) {
+async function startSecondCheckoutApp(t, port) {
   const child = fork(new URL("./fixtures/securityCheckoutServer.js", import.meta.url), [], {
-    env: { ...process.env, QA_MONGO_URI: mongo.getUri(), QA_MONGO_DATABASE: databaseName },
+    env: { ...process.env, QA_PAYPAL_PORT: String(port), QA_MONGO_URI: mongo.getUri(), QA_MONGO_DATABASE: databaseName },
   });
   t.after(async () => {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -278,8 +278,8 @@ for (const transport of ["service fixture", "REST adapter"]) {
 }
 
 test("two independent app processes can confirm the same checkout without a duplicate capture", async (t) => {
-  await usePayPalRest(t);
-  const secondOrigin = await startSecondCheckoutApp(t);
+  const port = await usePayPalRest(t);
+  const secondOrigin = await startSecondCheckoutApp(t, port);
   const attempt = await create();
   approve(attempt);
 

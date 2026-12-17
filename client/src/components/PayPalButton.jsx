@@ -1,5 +1,4 @@
 import { useLocale } from "../i18n/LocaleProvider";
-import { localizeUiError } from "../i18n/ui";
 import { PayPalScriptProvider, PayPalButtons, usePayPalScriptReducer } from "@paypal/react-paypal-js";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AlertIcon, Box, Spinner, useColorModeValue as mode } from "@chakra-ui/react";
@@ -67,31 +66,42 @@ const ButtonWrapper = ({
 const PayPalButton = ({ total, onPaymentError, cart, shippingMethod, shippingAddress, foxpostLockerId, recipientPhone, disabled, checkout, recovery }) => {
   const { messages: { ui } } = useLocale();
   const [clientId, setClientId] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
   const borderColor = mode("gray.200", "gray.700");
   const background = mode("white", "transparent");
 
   useEffect(() => {
+    let disposed = false;
+    let timer;
+    let controller;
     const loadClientId = async () => {
+      controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        const response = await fetch("/api/paypal/client-id");
-        const data = await response.json();
-        if (!response.ok) throw new Error(data?.message || "PayPal is unavailable.");
-        setClientId(data.clientId);
-      } catch (error) {
-        setLoadError(error.message);
+        const response = await fetch("/api/paypal/client-id", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const { clientId: id } = await response.json();
+        if (typeof id !== "string" || !id.trim()) throw new Error();
+        if (!disposed) {
+          setClientId(id);
+          setUnavailable(false);
+        }
+      } catch {
+        if (!disposed) setUnavailable(true);
+      } finally {
+        clearTimeout(timeout);
+        if (!disposed) timer = setTimeout(loadClientId, 30000);
       }
     };
     loadClientId();
+    return () => {
+      disposed = true;
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, []);
 
-  if (loadError)
-    return (
-      <Alert status="error" rounded="md">
-        <AlertIcon />
-        {localizeUiError(loadError, ui, ui.paypalIsUnavailable)}
-      </Alert>
-    );
+  if (unavailable) return <Alert status="error" rounded="md"><AlertIcon />{ui.paypalIsUnavailable}</Alert>;
   if (!clientId) return <Spinner color="purple.500" alignSelf="center" />;
   const cspNonce = document.querySelector('meta[name="csp-nonce"]')?.nonce;
 

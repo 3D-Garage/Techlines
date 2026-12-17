@@ -144,3 +144,28 @@ database was used for these checks.
 Next stages before production: revocable sessions/password fixes/admin MFA; custom-order
 cash-on-delivery accounting; upload total quotas/load/retention and required SMTP TLS;
 Linux VPS HTTPS/proxy/CSP/dependency checks, monitoring and exercised backup/restore.
+
+## Checkout health and deployment (#40)
+
+- Probe `GET /health/live` for HTTP liveness (200). Probe `GET /health/ready`
+  separately for payments (200 or 503). Both return a single boolean and disable caching.
+  Alert on readiness failure. Restarting a healthy HTTP service will not fix invalid settings.
+  Keep the catalog and existing order history reachable during a payment outage.
+- For staging use `APP_ENV=staging`, `PAYPAL_MODE=sandbox` and
+  `PAYPAL_BASE_URL=https://api-m.sandbox.paypal.com`, even with NODE_ENV=production.
+  Local development defaults to Sandbox. Production requires `NODE_ENV=production`,
+  `PAYPAL_MODE=live` and `PAYPAL_BASE_URL=https://api-m.paypal.com`.
+  APP_ENV defaults to NODE_ENV. Use separate database and credentials per environment.
+- Set PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET and PAYPAL_MERCHANT_ID for the same
+  approved account. Confirm ownership in the merchant dashboard before rollout.
+  Startup verifies OAuth credentials without placing an order. If OAuth returns payer_id,
+  a mismatch fails authentication. The actual order payee is checked before capture.
+  Readiness does not guarantee a future payment or monitor PayPal uptime continuously.
+- A failed startup preflight (configuration, database, OAuth or timer) requires a corrected
+  configuration and restart. The worker must complete its first poll before readiness.
+  Poll failures disable checkout until the next successful poll (one minute interval).
+  Client ID delivery and payment creation are gated. Pricing and read-only lookups remain
+  available. Open checkout pages refresh payment availability every 30 seconds.
+- Smoke test both health routes plus /api/paypal/client-id in staging. Remove one Sandbox
+  setting and restart to verify 200/503/503 and the unavailable message. Restore it and
+  restart to verify recovery. Never include secret values or tokens in incident reports.

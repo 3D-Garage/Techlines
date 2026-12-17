@@ -1,7 +1,8 @@
+import { paypalEndpoint } from "../config/paypal.js";
+
 // Every network request (including token acquisition) has a bounded timeout.
-const base = () => process.env.PAYPAL_BASE_URL || "https://api-m.sandbox.paypal.com";
 async function request(path, options) {
-  const response = await fetch(`${base()}${path}`, { ...options, signal: AbortSignal.timeout(15000) });
+  const response = await fetch(`${paypalEndpoint()}${path}`, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
   const data = await response.json();
   if (!response.ok) {
     const error = new Error("PayPal request failed");
@@ -19,7 +20,8 @@ export async function getAccessToken() {
     headers: { Authorization: `Basic ${Buffer.from(`${client}:${secret}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: "grant_type=client_credentials",
   });
-  if (!data.access_token) throw new Error("Missing PayPal access token");
+  if (data.payer_id && data.payer_id !== process.env.PAYPAL_MERCHANT_ID) throw new Error("PayPal merchant mismatch");
+  if (typeof data.access_token !== "string" || !data.access_token.trim()) throw new Error("Missing PayPal access token");
   return data.access_token;
 }
 async function orderRequest(path, { method = "GET", body, requestId } = {}) {

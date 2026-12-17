@@ -67,7 +67,9 @@ test("security headers and configured CORS origin are returned on real HTTP resp
   const baseUrl = await startApp(t);
   const response = await fetch(`${baseUrl}/api/paypal/client-id`, { headers: { Origin: process.env.CORS_ORIGIN } });
 
-  assert.equal(response.status, 200);
+  // This fixture has a public ID but no initialized checkout.
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).clientId, undefined);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-frame-options"), "DENY");
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");

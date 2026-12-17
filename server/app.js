@@ -1,3 +1,4 @@
+import { isCheckoutReady } from "./services/checkoutService.js";
 import express from "express";
 import rateLimit from "./middleware/rateLimit.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
@@ -35,6 +36,12 @@ export function createApp({ storefrontDirectory, cspMode = process.env.STOREFRON
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-XSS-Protection", "0");
     next();
+  });
+
+  app.get("/health/live", (_req, res) => res.set("Cache-Control", "no-store").json({ live: true }));
+  app.get("/health/ready", (_req, res) => {
+    const ready = isCheckoutReady();
+    res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
   });
 
   app.use("/api", (req, res, next) => {
