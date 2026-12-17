@@ -62,7 +62,7 @@ const CartOrderSummary = () => {
             <Text fontWeight={"medium"}>{quote.subtotal.toLocaleString("hu-HU")} Ft</Text>
           </Flex>
           <Flex justify={"space-between"}>
-            <Text fontWeight={"medium"} color={mode("gray.600", "gray.400")}>
+            <Text fontWeight={"medium"} color={muted}>
               {ui.shipping}
             </Text>
             <Text fontWeight={"medium"}>

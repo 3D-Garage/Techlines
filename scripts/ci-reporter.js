@@ -2,9 +2,11 @@ import { appendFileSync } from "node:fs";
 import { relative } from "node:path";
 
 export default class CIReporter {
+  passed = 0;
   failures = new Set();
 
   onTestEnd(test, result) {
+    if (result.status === "passed") this.passed++;
     if (result.status === test.expectedStatus) return;
     const { file, line } = test.location;
     const location = relative(process.cwd(), file).replace(/[^a-zA-Z0-9._/-]/g, "_");
@@ -17,7 +19,7 @@ export default class CIReporter {
 
   onEnd({ status }) {
     const report = [
-      `### Playwright — ${status}`,
+      `### Playwright — ${status} (${this.passed} passed)`,
       ...Array.from(this.failures, failure => `- \`${failure}\``),
       "",
     ].join("\n");
