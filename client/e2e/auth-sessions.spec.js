@@ -50,3 +50,15 @@ test("renewal and remote logout propagate between tabs", async ({ context, page 
   await expect(second).toHaveURL(/\/login/);
   expect(revoked).toBe(true);
 });
+
+test("rejected renewal clears browser state and returns a protected page to login", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(user => localStorage.setItem("userInfo", JSON.stringify({
+    ...user, expiresAt: Date.now() + 60000,
+  })), account);
+  await page.route("**/api/users/refresh", route => route.fulfill({ status: 401, json: { message: "Invalid session." } }));
+  await page.goto("/profile");
+  await page.keyboard.press("Tab");
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => localStorage.getItem("userInfo"))).toBeNull();
+});

@@ -126,12 +126,14 @@ function Initialize-EnvironmentFile {
   }
 
   $tokenSecret = New-RandomBase64 -ByteCount 48
+  $mfaKey = [BitConverter]::ToString([Convert]::FromBase64String((New-RandomBase64 -ByteCount 32))).Replace("-", "")
   $passwordToken = (New-RandomBase64 -ByteCount 12).Replace("+", "A").Replace("/", "B").TrimEnd("=")
   $adminPassword = "Dev-$passwordToken!"
 
   $content = @"
 MONGO_URI=mongodb://127.0.0.1:27017/techlines
 TOKEN_SECRET=$tokenSecret
+MFA_KEY=$mfaKey
 PAYPAL_CLIENT_ID=
 PAYPAL_CLIENT_SECRET=
 PAYPAL_MERCHANT_ID=
@@ -146,7 +148,7 @@ SEED_ADMIN_PASSWORD=$adminPassword
   $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText($environmentPath, "$content`r`n", $utf8WithoutBom)
   Write-Host "Created $environmentPath"
-  return $adminPassword
+  return $null
 }
 
 Push-Location $repositoryRoot
@@ -155,7 +157,7 @@ try {
   Ensure-NodeJs
 
   Write-Step "Preparing local environment configuration"
-  $generatedAdminPassword = Initialize-EnvironmentFile
+  Initialize-EnvironmentFile
 
   Write-Step "Preparing local MongoDB"
   Ensure-LocalMongoDb
@@ -178,12 +180,8 @@ try {
   Write-Step "Development environment is ready"
   Write-Host "Start the application with: npm run app" -ForegroundColor Green
   Write-Host "Admin email: admin@3dgarage.local"
-  if ($generatedAdminPassword) {
-    Write-Host "Admin password: $generatedAdminPassword"
-    Write-Host "The generated password is also stored only in your local .env file."
-  } else {
-    Write-Host "The admin password is read from SEED_ADMIN_PASSWORD in your existing .env file."
-  }
+  Write-Host "Read SEED_ADMIN_PASSWORD from your private .env. Before first admin login run:"
+  Write-Host "node server/scripts/account-maintenance.js enroll"
   Write-Host "PayPal checkout remains disabled until sandbox credentials are added to .env."
 } finally {
   Pop-Location

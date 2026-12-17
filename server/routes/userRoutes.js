@@ -133,12 +133,13 @@ userRoutes.post("/logout", asyncHandler(async (req, res) => {
   // A repeated logout is a no-op. No user or session ID is accepted from the request body.
   const token = /^Bearer +([^ ]+)$/i.exec(req.headers.authorization || "")?.[1];
   let claims;
-  try { claims = verifyAccess(token); } catch { return res.sendStatus(204); }
+  try { claims = verifyAccess(token); } catch { throw new HttpError("Invalid session.", 401); }
   await User.updateOne({ _id: claims.id }, { $pull: { sessions: { sid: claims.sid } } });
   res.sendStatus(204);
 }));
 userRoutes.post("/logout-all", protectRoute, asyncHandler(async (req, res) => {
-  await User.updateOne({ _id: req.user._id, "sessions.sid": req.session.sid }, { $set: { sessions: [] } });
+  const result = await User.updateOne({ _id: req.user._id, "sessions.sid": req.session.sid }, { $set: { sessions: [] } });
+  if (!result.matchedCount) throw new HttpError("Session expired.", 401);
   res.sendStatus(204);
 }));
 

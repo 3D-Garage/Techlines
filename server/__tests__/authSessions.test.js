@@ -1,3 +1,4 @@
+import { fork } from "node:child_process";
 import { maintainAccount } from "../services/accountMaintenance.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -49,6 +50,7 @@ test("logout revokes copied JWTs across instances and restarts, while other devi
   const email = "devices@example.com";
   const { data: a } = await call("/register", null, { name: "Devices", email, password });
   const { data: b } = await login(email);
+  assert.equal((await call("/logout", null, {})).status, 401);
   const claims = jwt.verify(a.token, process.env.TOKEN_SECRET);
   assert.equal(claims.exp - claims.iat, 900);
   const parallel = await Promise.all([refresh(a.token), refresh(a.token, second)]);
@@ -173,4 +175,49 @@ test("access is bearer-only and refresh attempts are limited", async () => {
     for (let i = 0; i < 59; i++) assert.equal((await refresh("bad", server)).status, 401);
     assert.equal((await refresh("bad", server)).status, 429);
   } finally { server.close(); }
+});
+
+test("independent processes share revocation after a server restart", async () => {
+  const { data } = await call("/register", null, { name: "Process", email: "process@example.com", password });
+  async function replica(check) {
+    const child = fork(new URL("./fixtures/sessionServer.js", import.meta.url), [], {
+      env: { ...process.env, QA_MONGO_URI: db.getUri() },
+    });
+    try {
+      const [port] = await Promise.race([
+        once(child, "message"), once(child, "exit").then(() => { throw new Error("Replica exited"); }),
+      ]);
+      await check({ address: () => ({ port }) });
+    } finally {
+      if (child.connected) {
+        const exit = once(child, "exit");
+        child.disconnect();
+        await exit;
+      }
+    }
+  }
+  await replica(async server => {
+    assert.equal((await refresh(data.token, server)).status, 200);
+    assert.equal((await call("/logout", data.token, {})).status, 204);
+    assert.equal((await refresh(data.token, server)).status, 401);
+  });
+  await replica(async server => assert.equal((await refresh(data.token, server)).status, 401));
+});
+
+test("configured access expiry cannot extend the absolute session deadline", async () => {
+  const account = { name: "Policy", email: "policy@example.com", password };
+  const previous = process.env.ACCESS_TOKEN_SECONDS;
+  process.env.ACCESS_TOKEN_SECONDS = "120";
+  try {
+    const { data } = await call("/register", null, account);
+    const claims = jwt.decode(data.token);
+    assert.equal(claims.exp - claims.iat, 120);
+    const deadline = new Date(Date.now() + 30000);
+    await User.updateOne({ _id: data._id }, { $set: { "sessions.0.until": deadline } });
+    const result = await refresh(data.token);
+    assert.equal(result.data.expiresAt, Math.floor(deadline.getTime() / 1000) * 1000);
+  } finally {
+    if (previous === undefined) delete process.env.ACCESS_TOKEN_SECONDS;
+    else process.env.ACCESS_TOKEN_SECONDS = previous;
+  }
 });
