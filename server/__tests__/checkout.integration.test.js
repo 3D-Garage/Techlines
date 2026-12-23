@@ -1028,3 +1028,19 @@ test("a fresh process reclaims an expired delivery lease and submits real SMTP D
   assert.equal((await Order.findById(id).select("+confirmation")).confirmation.state, "sent");
   assert.equal(captureCalls, 1);
 });
+
+test("domestic delivery boundaries and unsupported destinations before PayPal", async () => {
+  for (const shippingMethod of ["standard", "express", "foxpost"]) {
+    for (const price of [9999, 10000, 10001]) {
+      await Product.updateOne({ _id: product._id }, { $set: { price } });
+      const { data } = await api("/api/checkout/quote", { body: input({ shippingMethod }) });
+      const fee = shippingMethod === "express" ? 3990 : price < 10000 ? 1490 : 0;
+      assert.equal(data.total, price + fee);
+    }
+    const body = input({ shippingMethod, requestId: "foreign-" + shippingMethod, shippingAddress: { ...address, country: "AT" } });
+    for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
+      assert.equal((await api(endpoint, { body })).status, 400);
+    }
+  }
+  assert.equal(createCalls, 0);
+});

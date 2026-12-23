@@ -252,19 +252,19 @@ const ProductScreen = () => {
                     <Flex alignItems={"center"}>
                       <BiPackage size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        {ui.freeShippingIfOrderAbove10000}
+                        {ui.deliveryFees}
                       </Text>
                     </Flex>
                     <Flex alignItems={"center"}>
                       <BiCheckShield size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        {ui.text2YearExtendedWarranty}
+                        {ui.serviceTerms}
                       </Text>
                     </Flex>
                     <Flex alignItems={"center"}>
                       <BiSupport size={"20px"} />
                       <Text fontWeight={"medium"} fontSize={"sm"} ml={"2"}>
-                        {ui.weReHereForYou247}
+                        {ui.supportTerms}
                       </Text>
                     </Flex>
                   </Stack>

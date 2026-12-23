@@ -9,7 +9,7 @@ import CheckoutRequest from "../models/CheckoutRequest.js";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import { aggregateInventory, decrementInventory } from "./inventoryService.js";
-import { calculateOrderPricing, SUPPORTED_SHIPPING_METHODS } from "./pricingService.js";
+import { calculateOrderPricing, checkDestination, SUPPORTED_SHIPPING_METHODS } from "./pricingService.js";
 import * as paypal from "./paypalService.js";
 import { normalizeRecipientPhone, resolveFoxpostLocker, lockerShippingAddress } from "./foxpostService.js";
 
@@ -79,6 +79,7 @@ async function transaction(callback) {
 export function normalizeCheckoutInput(body = {}) {
   if (typeof body.requestId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(body.requestId)) throw fail("A valid requestId is required.", 400);
   if (!SUPPORTED_SHIPPING_METHODS.has(body.shippingMethod)) throw fail("Unsupported shipping method", 400);
+  checkDestination(body);
   if (body.shippingMethod === "foxpost") {
     const foxpostLockerId = typeof body.foxpostLockerId === "string" || typeof body.foxpostLockerId === "number" ? String(body.foxpostLockerId) : "";
     if (!/^\d{1,20}$/.test(foxpostLockerId)) throw fail("Válassz FOXPOST csomagautomatát.", 400);

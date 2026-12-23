@@ -9,7 +9,17 @@ const SHIPPING_FEE_BY_METHOD = {
   express: () => 3990,
 };
 
-export async function calculateOrderPricing({ items = [], shippingMethod }) {
+// An anonymous cart without a destination is a domestic estimate.
+export function checkDestination({ shippingAddress, country, shippingCountry }) {
+  for (const code of [country, shippingCountry, shippingAddress?.country]) {
+    if (code !== undefined && (typeof code !== "string" || code.trim().toUpperCase() !== "HU")) {
+      throw Object.assign(new HttpError("Delivery is available in Hungary only.", 400), { code: "INVALID_SHIPPING_COUNTRY" });
+    }
+  }
+}
+
+export async function calculateOrderPricing({ items = [], shippingMethod, ...destination }) {
+  checkDestination(destination);
   if (!Array.isArray(items) || items.length === 0) {
     throw new HttpError("No items provided", 400);
   }

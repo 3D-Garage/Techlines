@@ -15,7 +15,7 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
   const user = useSelector((state) => state.user.userInfo);
   const selectedMethod = useSelector((state) => state.cart.shippingMethod);
   const [draft] = useState(() => readShippingDraft(user._id));
-  const [address, setAddress] = useState(draft.shippingAddress || { address: "", postalCode: "", city: "", country: "HU" });
+  const [address, setAddress] = useState(draft.shippingAddress?.country?.trim().toUpperCase() === "HU" ? draft.shippingAddress : { address: "", postalCode: "", city: "", country: "HU" });
   const [phone, setPhone] = useState(draft.recipientPhone || "");
   const [locker, setLocker] = useState(draft.foxpostLocker || null);
   const [lockers, setLockers] = useState(null);
@@ -69,6 +69,7 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
     {lockedCheckout && <Text>{ui.thePreparedPaymentUsesTheseSavedShipping}</Text>}
     <Box>
       <Heading fontSize="2xl" mb="5">{ui.shippingMethod}</Heading>
+      <Text mb="3" fontSize="sm">{ui.domesticOnly}</Text>
       <RadioGroup value={shippingMethod} isDisabled={Boolean(lockedCheckout)} onChange={(value) => { setPickerOpen(false); dispatch(selectShippingMethod(value)); }}>
         <Stack direction={{ base: "column", xl: "row" }} spacing="6">
           <Radio value="standard" colorScheme="purple"><Text fontWeight="bold">{ui.standard1490Ft}</Text><Text fontSize="sm">{ui.freeOnProductTotalsOfHuf10}</Text></Radio>
@@ -100,7 +101,7 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
         <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.postalCode}</FormLabel><Input name="postalCode" value={displayedAddress.postalCode} onChange={update} placeholder={ui.postalCode} focusBorderColor="purple.500" /></FormControl>
         <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.city}</FormLabel><Input name="city" value={displayedAddress.city} onChange={update} placeholder={ui.city} focusBorderColor="purple.500" /></FormControl>
       </Flex>
-      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.country}</FormLabel><Input name="country" value={displayedAddress.country} onChange={update} placeholder={ui.countryCodeHu} maxLength={2} focusBorderColor="purple.500" /></FormControl>
+      <FormControl isRequired isDisabled={Boolean(lockedCheckout)}><FormLabel>{ui.country}</FormLabel><Input name="country" isReadOnly value={displayedAddress.country} placeholder={ui.countryCodeHu} maxLength={2} focusBorderColor="purple.500" /></FormControl>
     </>}
   </Stack>;
 };

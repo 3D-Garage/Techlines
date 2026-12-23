@@ -15,7 +15,6 @@ import {
 } from "@chakra-ui/react";
 import { useSelector } from "react-redux";
 import { Link as ReactLink } from "react-router-dom";
-import { PhoneIcon, EmailIcon, ChatIcon } from "@chakra-ui/icons";
 import { useEffect, useRef, useState } from "react";
 import CheckoutItem from "./CheckoutItem";
 import PayPalButton from "./PayPalButton";
@@ -80,7 +79,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             items: cart.map((item) => ({ productId: item.id, qty: item.qty })),
-            shippingMethod,
+            country: "HU", shippingMethod,
           }),
         });
         const data = await response.json();
@@ -178,21 +177,8 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
         </Box>
       </Stack>
       <Box align="center">
-        <Text fontSize="sm">{ui.questionsOrNeedHelpCompletingYourOrder}</Text>
-        <Flex justifyContent="center" color={mode("purple.500", "purple.100")}>
-          <Flex align="center">
-            <ChatIcon />
-            <Text m="2">{ui.liveChat}</Text>
-          </Flex>
-          <Flex align="center">
-            <PhoneIcon />
-            <Text m="2">{ui.phone}</Text>
-          </Flex>
-          <Flex align="center">
-            <EmailIcon />
-            <Text m="2">{ui.email}</Text>
-          </Flex>
-        </Flex>
+        <Text fontSize="sm">{ui.serviceTerms}</Text>
+        <Text fontSize="sm" mt="2">{ui.supportTerms}</Text>
       </Box>
       <Divider bg={mode("gray.400", "gray.800")} />
       <Flex justifyContent="center" my="6" fontWeight="semibold">
