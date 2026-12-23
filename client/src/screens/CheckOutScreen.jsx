@@ -1,3 +1,5 @@
+import { useState } from "react";
+import BillingAddress from "../components/BillingAddress";
 import { useLocale } from "../i18n/LocaleProvider";
 import { localizeCheckoutError } from "../i18n/ui";
 import { Box, Heading, Stack, Flex, useToast } from "@chakra-ui/react";
@@ -12,6 +14,10 @@ import { resetOrder } from "../redux/actions/orderAction";
 const AuthenticatedCheckout = ({ userInfo }) => {
   const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
+  const method = useSelector(state => state.cart.shippingMethod);
+  const [same, setSame] = useState(true);
+  const [billing, setBilling] = useState({ name: userInfo.name, address: "", city: "", postalCode: "", country: "HU" });
+  const separate = method === "foxpost" || !same;
   const navigate = useNavigate();
   const toast = useToast();
   const onPaymentSuccess = (order) => {
@@ -37,9 +43,10 @@ const AuthenticatedCheckout = ({ userInfo }) => {
             {ui.shippingInformation}
           </Heading>
           <Stack spacing={"6"}><ShippingInformation lockedCheckout={lockedCheckout} recoveryId={checkout.active?.requestId || checkout.active?.checkoutId} /></Stack>
+          <BillingAddress {...{ billing, setBilling, same, setSame, separate, method, lockedCheckout }} />
         </Stack>
         <Flex direction={"column"} align={"center"} flex={"1"}>
-          <CheckoutOrderSummary checkout={checkout} onPaymentError={onPaymentError} />
+          <CheckoutOrderSummary billingAddress={separate ? billing : undefined} checkout={checkout} onPaymentError={onPaymentError} />
         </Flex>
       </Stack>
     </Box>

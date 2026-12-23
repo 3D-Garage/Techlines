@@ -31,6 +31,10 @@ const sdk = `window.paypal = { Buttons: function(options) {
   };
 } };`;
 
+async function fillBilling(page) {
+  for (const key of ["address", "postalCode", "city"]) await page.locator('[name="billing-' + key + '"]').fill(address[key]);
+}
+
 async function setup(page, { active = null, completed = false, unavailable = false } = {}) {
   const state = { completed, creates: [], confirms: [], cancels: [], lookups: 0, status: active?.status || "PROCESSING", rejection: null, listFailure: false, quoteFailure: false, saved: active, liveQuote: null, listCalls: 0, savedRequestId: null, loseCreationResponse: false, cancelFailure: false, createdCheckouts: 0 };
   await page.addInitScript(({ userId, key, active }) => {
@@ -72,7 +76,7 @@ async function setup(page, { active = null, completed = false, unavailable = fal
         const selected = body.foxpostLockerId === secondLocker.place_id ? secondLocker : locker;
         const savedQuote = state.liveQuote || quoteFor(body);
         const newCheckoutId = state.createdCheckouts++ === 0 ? checkoutId : "507f1f77bcf86cd799439016";
-        data = { checkoutId: newCheckoutId, id: state.createdCheckouts === 1 ? "PAYPAL-ORDER" : "PAYPAL-ORDER-B", status: "READY", shippingAddress: body.shippingMethod === "foxpost" ? { address: selected.street, city: selected.city, postalCode: selected.postalCode, country: "HU" } : address, quote: savedQuote, total: savedQuote.total,
+        data = { billingAddress: body.billingAddress, checkoutId: newCheckoutId, id: state.createdCheckouts === 1 ? "PAYPAL-ORDER" : "PAYPAL-ORDER-B", status: "READY", shippingAddress: body.shippingMethod === "foxpost" ? { address: selected.street, city: selected.city, postalCode: selected.postalCode, country: "HU" } : address, quote: savedQuote, total: savedQuote.total,
           ...(body.shippingMethod === "foxpost" ? { shippingMethod: "foxpost", foxpostLockerId: selected.place_id, foxpostLocker: selected, recipientPhone: "+36301234567" } : {}) };
         state.saved = data;
         state.savedRequestId = body.requestId;
@@ -189,17 +193,21 @@ test("FOXPOST switches modes, rejects partner and forged messages, swaps lockers
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("+3611234567");
   await expect(pay).toBeDisabled();
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 30 123 4567");
+  await fillBilling(page);
   await expect(pay).toBeEnabled();
   await page.getByRole("button", { name: "Másik automata választása" }).click();
   await frame.getByRole("button", { name: "Select Z-BOX" }).press("Enter");
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
+  await fillBilling(page);
   await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
   await expect(page.locator('input[name="address"]')).toHaveValue(address.address);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.reload();
   await expect(page.getByRole("radio", { name: /FOXPOST csomagautomata/ })).toBeChecked();
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toHaveValue("06 30 123 4567");
+  await fillBilling(page);
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
+  await fillBilling(page);
   await expect(pay).toBeEnabled();
 });
 
@@ -207,6 +215,7 @@ test("FOXPOST READY payment persists and locks locker and phone across reload an
   const state = await setup(page);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 30 123 4567");
+  await fillBilling(page);
   await page.getByRole("button", { name: "Automata választása", exact: true }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
   await page.evaluate(() => { window.leaveNextTestPaymentUnresolved = true; });
@@ -337,6 +346,7 @@ for (const shippingMethod of ["standard", "express", "foxpost"]) {
     if (shippingMethod === "foxpost") {
       await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
       await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 51 123 4567");
+  await fillBilling(page);
       await page.getByRole("button", { name: "Automata választása", exact: true }).click();
       await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
     } else {
@@ -399,6 +409,7 @@ for (const status of ["FAILED", "EXPIRED"]) test(`FOXPOST ${status} resets expli
   const state = await setup(page, { active: { checkoutId, requestId: "old-request", status, quote: { ...quote, shippingMethod: "foxpost" } } });
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 30 123 4567");
+  await fillBilling(page);
   await page.getByRole("button", { name: "Automata választása", exact: true }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
   const previousListCalls = state.listCalls;
@@ -429,6 +440,7 @@ test("lost FOXPOST creation response freezes the local snapshot and replays the 
   const state = await setup(page);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 30 123 4567");
+  await fillBilling(page);
   await page.getByRole("button", { name: "Automata választása", exact: true }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
   const pay = page.getByRole("button", { name: "Test PayPal approval" });
@@ -461,6 +473,7 @@ test("PayPal cancellation unlocks FOXPOST, allows another locker and replaces pr
   const state = await setup(page);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
   await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 30 123 4567");
+  await fillBilling(page);
   await page.getByRole("button", { name: "Automata választása", exact: true }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
   const pay = page.getByRole("button", { name: "Test PayPal approval" });
@@ -474,6 +487,7 @@ test("PayPal cancellation unlocks FOXPOST, allows another locker and replaces pr
   await page.getByRole("button", { name: "Másik automata választása" }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select Z-BOX" }).press("Enter");
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
+  await fillBilling(page);
   // Follow the reported journey using the actual cart and product controls.
   await page.goto("/cart");
   await page.getByRole("button", { name: "Tétel eltávolítása", exact: true }).click();
@@ -486,6 +500,7 @@ test("PayPal cancellation unlocks FOXPOST, allows another locker and replaces pr
   await expect(page.getByText(productB.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Test product", { exact: true })).toHaveCount(0);
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
+  await fillBilling(page);
   await expect(pay).toBeEnabled();
   await pay.click();
   await expect.poll(() => state.confirms.length).toBe(1);

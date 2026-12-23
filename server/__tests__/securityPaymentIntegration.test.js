@@ -222,7 +222,7 @@ for (const shippingMethod of ["standard", "express", "foxpost"]) {
   test(`${shippingMethod} checkout freezes server identity, prices, HUF and PayPal despite forged client fields`, async () => {
     const expectedTotal = shippingMethod === "express" ? 4990 : 2490;
     const attempt = await create({ shippingMethod, expectedTotal,
-      ...(shippingMethod === "foxpost" ? { foxpostLockerId: "12345", recipientPhone: "+36301234567" } : {}),
+      ...(shippingMethod === "foxpost" ? { billingAddress: { ...address, name: "Buyer" }, foxpostLockerId: "12345", recipientPhone: "+36301234567" } : {}),
       user: String(other._id), username: "Forged", email: "forged@example.com", paymentMethod: "CashOnDelivery", paymentStatus: "COMPLETED",
       totalPrice: 1, shippingPrice: 0, subtotal: 1, total: 1, currency: "USD", paypalOrderId: "forged", paypalCaptureId: "forged",
       items: [{ productId: String(product._id), qty: 1, price: 1, name: "Forged", image: "/forged.png" }],

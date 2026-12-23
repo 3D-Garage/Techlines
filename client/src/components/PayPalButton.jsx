@@ -40,6 +40,7 @@ const ButtonWrapper = ({
                 items: current.cart.map((i) => ({ productId: i.id, qty: i.qty })),
                 shippingMethod: current.shippingMethod,
                 expectedTotal: current.expectedTotal,
+                billingAddress: current.recovery?.billingAddress,
                 ...(current.shippingMethod === "foxpost" ? { foxpostLockerId: current.foxpostLockerId, recipientPhone: current.recipientPhone } : { shippingAddress: current.shippingAddress }),
             }, current.recovery);
           } catch (e) {
