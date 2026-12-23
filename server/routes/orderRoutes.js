@@ -83,6 +83,24 @@ export const retryConfirmation = asyncHandler(async (req, res) => {
   if (!result.matchedCount) throw new HttpError("Only failed confirmations can be retried.", 409);
   res.status(202).json({ state: "queued" });
 });
+// Link a manually issued invoice once. Clients cannot issue or replace documents here.
+orderRoutes.post("/:id/invoice", protectRoute, admin, asyncHandler(async (req, res) => {
+  const number = req.body?.number;
+  if (!mongoose.isObjectIdOrHexString(req.params.id) || typeof number !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(number)) {
+    throw new HttpError("Invalid invoice reference.", 400);
+  }
+  const invoiceNumber = number.toUpperCase();
+  try {
+    const result = await Order.updateOne({
+      _id: req.params.id, paymentStatus: "COMPLETED", paypalCaptureId: { $ne: null }, paidAt: { $ne: null },
+      billingAddress: { $ne: null }, invoiceNumber: { $exists: false },
+    }, { $set: { invoiceNumber, invoicedAt: new Date(), invoicedBy: req.user._id } });
+    if (result.matchedCount || await Order.exists({ _id: req.params.id, invoiceNumber })) return res.json({ invoiceNumber });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+  }
+  throw new HttpError("Check existing invoice and payment.", 409);
+}));
 orderRoutes.post("/:id/confirmation/retry", protectRoute, admin, retryConfirmation);
 orderRoutes.route("/").post(createOrder).get(protectRoute, admin, getOrders);
 orderRoutes.post("/confirm", protectRoute, confirmOrder);

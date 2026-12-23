@@ -1,3 +1,5 @@
+import { useState } from "react";
+import BillingAddress from "../components/BillingAddress";
 import { useLocale } from "../i18n/LocaleProvider";
 import { localizeCheckoutError } from "../i18n/ui";
 import { Box, Heading, Stack, Flex, useToast } from "@chakra-ui/react";
@@ -12,6 +14,7 @@ import { resetOrder } from "../redux/actions/orderAction";
 const AuthenticatedCheckout = ({ userInfo }) => {
   const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
+  const method = useSelector(state => state.cart.shippingMethod);
   const navigate = useNavigate();
   const toast = useToast();
   const onPaymentSuccess = (order) => {
@@ -21,6 +24,10 @@ const AuthenticatedCheckout = ({ userInfo }) => {
   };
   const onPaymentError = (error) => toast({ description: localizeCheckoutError(error, ui), status: "error", isClosable: true });
   const checkout = useCheckout({ userId: userInfo._id, token: userInfo.token, onSuccess: onPaymentSuccess, onError: onPaymentError });
+  const priorBilling = checkout.quoteChange?.input?.billingAddress;
+  const [same, setSame] = useState(!priorBilling);
+  const [billing, setBilling] = useState(priorBilling || { name: userInfo.name, address: "", city: "", postalCode: "", country: "HU" });
+  const separate = method === "foxpost" || !same;
   const lockedCheckout = checkout.active && !["FAILED", "EXPIRED"].includes(checkout.active.status) ? checkout.active : null;
 
   return (
@@ -37,9 +44,10 @@ const AuthenticatedCheckout = ({ userInfo }) => {
             {ui.shippingInformation}
           </Heading>
           <Stack spacing={"6"}><ShippingInformation lockedCheckout={lockedCheckout} recoveryId={checkout.active?.requestId || checkout.active?.checkoutId} /></Stack>
+          <BillingAddress {...{ billing, setBilling, same, setSame, separate, method, lockedCheckout }} />
         </Stack>
         <Flex direction={"column"} align={"center"} flex={"1"}>
-          <CheckoutOrderSummary checkout={checkout} onPaymentError={onPaymentError} />
+          <CheckoutOrderSummary billingAddress={separate ? billing : undefined} checkout={checkout} onPaymentError={onPaymentError} />
         </Flex>
       </Stack>
     </Box>

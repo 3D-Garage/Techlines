@@ -30,6 +30,17 @@ const orderSchema = new mongoose.Schema(
       }, { _id: false }),
       required: function () { return this.shippingMethod === "foxpost"; },
     },
+    billingAddress: {
+      type: new mongoose.Schema({
+        name: { type: String, required: true }, address: { type: String, required: true },
+        city: { type: String, required: true }, postalCode: { type: String, required: true },
+        country: { type: String, required: true },
+      }, { _id: false }),
+      immutable: true,
+    },
+    invoiceNumber: { type: String, unique: true, sparse: true },
+    invoicedBy: { type: mongoose.Schema.Types.ObjectId, select: false },
+    invoicedAt: { type: Date, select: false },
     shippingAddress: {
       address: { type: String, required: true },
       city: { type: String, required: true },

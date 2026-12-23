@@ -12,6 +12,7 @@ import { Link as ReactLink, Navigate, useLocation } from "react-router-dom";
 import { getProducts } from "../redux/actions/productAction";
 import axios from "axios";
 import OrderShippingDetails from "../components/OrderShippingDetails";
+import InvoiceLink from "../components/InvoiceLink";
 import {
   createAdminProduct, deleteAdminProduct, deleteOrder, deleteUser, getAllOrders, getAllUsers,
   removeReview, restoreOrder, retryConfirmation, setDelivered, updateAdminProduct,
@@ -156,7 +157,8 @@ const AdminConsoleScreen = () => {
                   {showArchive && order.archivedAt && <Text fontSize="xs">{ui.archivedOn} {new Date(order.archivedAt).toLocaleDateString(locale)}</Text>}
                 </Td>
                 <Td>{order.username}<br /><Text fontSize="xs">{order.email}</Text></Td>
-                <Td><OrderShippingDetails order={order} admin /></Td>
+                <Td><OrderShippingDetails order={order} admin />
+                  {order.billingAddress && <InvoiceLink key={order._id} order={order} />}</Td>
                 <Td>{order.orderItems.map((item) => <Text key={item._id}>{item.qty} × {item.name}</Text>)}</Td><Td isNumeric>{Number(order.totalPrice).toLocaleString("hu-HU")} Ft</Td>
                 <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge></Td>
                 <Td>

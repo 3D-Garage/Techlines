@@ -76,13 +76,27 @@ async function transaction(callback) {
   finally { await session.endSession(); }
 }
 
+function billingDetails(value) {
+  const fields = {};
+  for (const [field, max] of [["name", 150], ["address", 300], ["city", 120], ["postalCode", 60], ["country", 2]]) {
+    const text = typeof value?.[field] === "string" ? value[field].trim() : "";
+    if (!text || text.length > max || /[\x00-\x1f]/.test(text)) throw fail("Invalid billing address.", 400);
+    fields[field] = field === "country" ? text.toUpperCase() : text;
+  }
+  if (!validator.isISO31661Alpha2(fields.country) || (fields.country === "HU" && !/^\d{4}$/.test(fields.postalCode))) {
+    throw fail("Invalid billing address.", 400);
+  }
+  return fields;
+}
+
 export function normalizeCheckoutInput(body = {}) {
+  const billingAddress = body.billingAddress === undefined ? undefined : billingDetails(body.billingAddress);
   if (typeof body.requestId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(body.requestId)) throw fail("A valid requestId is required.", 400);
   if (!SUPPORTED_SHIPPING_METHODS.has(body.shippingMethod)) throw fail("Unsupported shipping method", 400);
   if (body.shippingMethod === "foxpost") {
     const foxpostLockerId = typeof body.foxpostLockerId === "string" || typeof body.foxpostLockerId === "number" ? String(body.foxpostLockerId) : "";
     if (!/^\d{1,20}$/.test(foxpostLockerId)) throw fail("Válassz FOXPOST csomagautomatát.", 400);
-    return { items: aggregateInventory(body.items), shippingMethod: "foxpost", foxpostLockerId, recipientPhone: normalizeRecipientPhone(body.recipientPhone) };
+    return { billingAddress, items: aggregateInventory(body.items), shippingMethod: "foxpost", foxpostLockerId, recipientPhone: normalizeRecipientPhone(body.recipientPhone) };
   }
   const address = body.shippingAddress;
   const shippingAddress = {};
@@ -99,7 +113,7 @@ export function normalizeCheckoutInput(body = {}) {
   if (shippingAddress.country === "HU" && !/^\d{4}$/.test(shippingAddress.postalCode)) {
     throw shippingAddressError("Invalid country or postal code.", "INVALID_SHIPPING_POSTAL_CODE");
   }
-  return { items: aggregateInventory(body.items), shippingMethod: body.shippingMethod, shippingAddress };
+  return { billingAddress, items: aggregateInventory(body.items), shippingMethod: body.shippingMethod, shippingAddress };
 }
 
 async function decideCreation(key, candidate, rejection) {
@@ -147,7 +161,9 @@ export async function createCheckout(user, body = {}) {
         const foxpostLocker = input.shippingMethod === "foxpost" ? await resolveFoxpostLocker(input.foxpostLockerId) : undefined;
         const quote = await calculateOrderPricing(input);
         if (quote.total !== body.expectedTotal) throw Object.assign(fail("Az ajánlat összege megváltozott. Fogadd el az új összeget a fizetés indításához.", 409), { code: "QUOTE_CHANGED", quote });
+        if (foxpostLocker && !input.billingAddress) throw fail("A separate billing address is required.", 400);
         const snapshot = new Order({
+          billingAddress: input.billingAddress || { name: user.name, ...input.shippingAddress },
           user: user._id, username: user.name, email: user.email,
           orderItems: quote.items.map((item) => ({ name: item.name, image: item.image, qty: item.qty, price: item.unitPrice, product_id: item.productId })),
           shippingMethod: input.shippingMethod, recipientPhone: input.recipientPhone, foxpostLocker,
@@ -200,6 +216,7 @@ export async function checkoutResponse(attempt) {
     recipientPhone: attempt.snapshot.recipientPhone, foxpostLocker: attempt.snapshot.foxpostLocker,
     foxpostLockerId: attempt.snapshot.foxpostLocker?.place_id,
     recipientName: attempt.snapshot.username, recipientEmail: attempt.snapshot.email,
+    billingAddress: attempt.snapshot.billingAddress,
     shippingAddress: attempt.snapshot.shippingAddress, quote: attempt.quote, total: attempt.quote.total, issue: attempt.issue, order };
 }
 

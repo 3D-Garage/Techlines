@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import CheckoutItem from "./CheckoutItem";
 import PayPalButton from "./PayPalButton";
 import { normalizeRecipientPhone } from "../utils/shipping";
-const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
+const CheckoutOrderSummary = ({ checkout, onPaymentError, billingAddress }) => {
   const { messages: { ui } } = useLocale();
   const uiRef = useRef(ui);
   uiRef.current = ui;
@@ -53,7 +53,10 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
   const displayedItems = locked ? (active.quote?.items || []).map((item) => ({ ...item, id: item.productId, price: item.unitPrice })) :
     cart.map((item) => ({ ...item, price: currentQuote?.items.find((quoted) => quoted.productId === item.id)?.unitPrice ?? item.price }));
 
-  const buttonDisabled = Boolean(error) || Boolean(quoteChange && !quoteChange.accepted) || cart.length === 0 || !currentQuote?.total ||
+  const incompleteBilling = billingAddress && (!billingAddress.name?.trim() || !billingAddress.address.trim() ||
+    !billingAddress.city.trim() || !/^[A-Za-z]{2}$/.test(billingAddress.country) || !billingAddress.postalCode.trim() ||
+    (billingAddress.country.toUpperCase() === "HU" && !/^\d{4}$/.test(billingAddress.postalCode)));
+  const buttonDisabled = incompleteBilling || Boolean(error) || Boolean(quoteChange && !quoteChange.accepted) || cart.length === 0 || !currentQuote?.total ||
     (shippingMethod === "foxpost" ? !foxpostListReady || !foxpostLocker || !normalizeRecipientPhone(recipientPhone) : !shippingAddress);
 
   useEffect(() => {
@@ -169,7 +172,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
             foxpostLockerId={locked ? active.foxpostLockerId || active.foxpostLocker?.place_id : foxpostLocker?.place_id}
             recipientPhone={locked ? active.recipientPhone : recipientPhone}
             checkout={checkout}
-            recovery={{ quote: displayedQuote, shippingMethod, recipientName: user.name, recipientEmail: user.email,
+            recovery={{ billingAddress: locked ? active.billingAddress : billingAddress, quote: displayedQuote, shippingMethod, recipientName: user.name, recipientEmail: user.email,
               ...(shippingMethod === "foxpost" ? { foxpostLocker, recipientPhone,
                 shippingAddress: foxpostLocker && { address: foxpostLocker.street, city: foxpostLocker.city, postalCode: foxpostLocker.postalCode, country: foxpostLocker.country } } : { shippingAddress }) }}
             onPaymentError={onPaymentError}

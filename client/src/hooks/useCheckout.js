@@ -15,6 +15,7 @@ const normalizedInput = (input) => {
   }
   return JSON.stringify({
     items: [...grouped].sort(([a], [b]) => a.localeCompare(b)),
+    billing: input.billingAddress && ["name", "address", "city", "postalCode", "country"].map(k => input.billingAddress[k].trim()),
     shippingMethod: input.shippingMethod,
     ...(input.shippingMethod === "foxpost" ? {
       foxpostLockerId: String(input.foxpostLockerId), recipientPhone: normalizeRecipientPhone(input.recipientPhone),
@@ -27,6 +28,7 @@ const normalizedInput = (input) => {
 const savedInput = (current) => current.quote ? {
   items: current.quote.items,
   shippingMethod: current.quote.shippingMethod,
+  billingAddress: current.billingAddress,
   shippingAddress: current.shippingAddress,
   foxpostLockerId: current.foxpostLockerId || current.foxpostLocker?.place_id || current.payload?.foxpostLockerId,
   recipientPhone: current.recipientPhone || current.payload?.recipientPhone,

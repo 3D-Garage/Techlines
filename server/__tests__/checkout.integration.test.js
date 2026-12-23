@@ -25,7 +25,7 @@ import { startCheckoutWorker, initializeCheckout, reconcilePending, requireCheck
 let mongo, server, base, product, owner, other, admin;
 let providerOrders, creationKeys, captureKeys, captureCalls, createCalls, mode, createPayloads;
 const foxpostPoint = { place_id: 12345, operator_id: "hu123", variant: "FOXPOST Z-BOX", country: "HU", name: "FOXPOST Z-BOX Test", address: "1111 Budapest, Automata utca 2.", street: "Automata utca 2.", city: "Budapest", zip: "1111", service: ["pick up"], load: "normal loaded" };
-const foxpostInput = (extra = {}) => ({ shippingMethod: "foxpost", shippingAddress: undefined, foxpostLockerId: "12345", recipientPhone: "06 (30) 123-4567", ...extra });
+const foxpostInput = (extra = {}) => ({ shippingMethod: "foxpost", shippingAddress: undefined, billingAddress: { ...address, name: "Buyer" }, foxpostLockerId: "12345", recipientPhone: "06 (30) 123-4567", ...extra });
 const foxpostDirectory = (points = [foxpostPoint]) => createFoxpostDirectory({ fetchList: async () => ({ ok: true, json: async () => points }) });
 const address = { address: "Webshop utca 1", city: "Budapest", postalCode: "1111", country: "HU" };
 const clone = (value) => structuredClone(value);
@@ -423,6 +423,31 @@ test("FOXPOST uses the official locker address in PayPal, snapshot and order des
   await confirm(attempt);
   assert.equal(await Order.countDocuments(), 1);
   assert.equal(captureCalls, 1);
+});
+
+for (const locker of [false, true]) test("invoice links survive payment retries, locker=" + locker, async () => {
+  const billingAddress = { ...address, name: "Buyer", address: "Invoice street 2" };
+  const checkout = await create({ ...(locker ? foxpostInput() : {}), billingAddress });
+  approve(checkout);
+  const paid = (await confirm(checkout)).data;
+  assert.deepEqual(paid.billingAddress, billingAddress);
+  assert.notEqual(paid.shippingAddress.address, billingAddress.address);
+  const url = "/api/orders/" + paid._id + "/invoice";
+  const body = { number: "INV-001" };
+  assert.equal((await api(url, { body })).status, 403);
+  for (const response of await Promise.all([1, 2].map(() => api(url, { user: admin, body })))) assert.equal(response.status, 200);
+  assert.equal((await api(url, { user: admin, body: { number: "INV-002" } })).status, 409);
+  await confirm(checkout);
+  assert.equal((await api("/api/orders", { user: admin })).data[0].invoiceNumber, body.number);
+  assert.equal((await api("/api/orders/" + paid._id)).data.invoiceNumber, body.number);
+  assert.equal((await api("/api/orders/" + paid._id, { user: other })).status, 404);
+  assert.equal(await Order.countDocuments(), 1);
+});
+
+test("locker checkout never substitutes a locker as a billing address", async () => {
+  const body = input(foxpostInput({ billingAddress: undefined }));
+  assert.equal((await api("/api/paypal/create-order", { body })).status, 400);
+  assert.equal(createCalls, 0);
 });
 
 test("identical FOXPOST retries normalize phone, preserve the snapshot and survive list changes or outages", async () => {
