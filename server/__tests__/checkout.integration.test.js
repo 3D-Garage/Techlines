@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import express from "express";
 import { createApp } from "../app.js";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./fixtures/session.js";
 import { MongoMemoryReplSet, MongoMemoryServer } from "mongodb-memory-server";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -60,7 +60,7 @@ const fakePayPal = {
     return clone(order);
   },
 };
-const tokenFor = (user) => jwt.sign({ id: user._id }, process.env.TOKEN_SECRET);
+const tokenFor = (user) => testToken(user._id);
 async function api(path, { user = owner, body, method = body ? "POST" : "GET" } = {}) {
   const response = await fetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", ...(user ? { Authorization: `Bearer ${tokenFor(user)}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: response.status, data: await response.json() };
@@ -369,9 +369,9 @@ before(async () => {
   await User.createCollection();
   await initializeCheckout();
   [owner, other, admin] = await User.create([
-    { name: "Owner", email: "owner@example.com", password: "password123" },
-    { name: "Other", email: "other@example.com", password: "password123" },
-    { name: "Admin", email: "admin@example.com", password: "password123", isAdmin: true },
+    { name: "Owner", email: "owner@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Other", email: "other@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Admin", email: "admin@example.com", password: "password123", isAdmin: true, sessions: [testSession(true)] },
   ]);
   const app = express();
   app.use(express.json());

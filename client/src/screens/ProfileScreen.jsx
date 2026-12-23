@@ -23,7 +23,7 @@ import { useEffect } from "react";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import { useDispatch, useSelector } from "react-redux";
-import { updateProfile, resetUpdateSuccess } from "../redux/actions/userActions";
+import { logout, updateProfile, resetUpdateSuccess } from "../redux/actions/userActions";
 import { useLocation } from "react-router";
 import { Navigate } from "react-router-dom";
 
@@ -50,6 +50,7 @@ const ProfileScreen = () => {
     <Formik
       initialValues={{
         email: userInfo.email,
+        currentPassword: "",
         password: "",
         name: userInfo.name,
         confirmPassword: "",
@@ -63,7 +64,7 @@ const ProfileScreen = () => {
           .when("password", { is: (value) => Boolean(value), then: (schema) => schema.required("confirmYourPassword") }),
       })}
       onSubmit={(values) => {
-        dispatch(updateProfile(userInfo._id, values.name, values.email, values.password));
+        dispatch(updateProfile(userInfo._id, values.name, values.email, values.password, values.currentPassword));
       }}
     >
       {(formik) => (
@@ -103,6 +104,8 @@ const ProfileScreen = () => {
                         label={ui.fullName}
                       />
                       <TextField type="text" name="email" placeholder="you@example.com" label={ui.email} />
+                      <PasswordTextField name="currentPassword" type="password" label={ui.currentPassword} placeholder={ui.currentPassword} />
+                      <Box fontSize="sm">{ui.passwordRevokes}</Box>
                       <PasswordTextField
                         type="password"
                         name="password"
@@ -136,6 +139,11 @@ const ProfileScreen = () => {
                       {ui.registerOn} {new Date(userInfo.createdAt).toLocaleDateString(locale)}
                     </Box>
                   </Stack>
+                    <Button colorScheme="red" variant="outline" onClick={async () => {
+                      if (window.confirm(ui.logoutAll) && !await dispatch(logout(true))) {
+                        toast({ description: ui.logoutFailed, status: "error" });
+                      }
+                    }}>{ui.logoutAll}</Button>
                 </CardBody>
               </Card>
             </Flex>

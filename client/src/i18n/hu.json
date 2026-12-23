@@ -36,6 +36,15 @@
     "rights": "Minden jog fenntartva."
   },
   "ui": {
+    "authenticatorCode": "Hitelesítő alkalmazás kódja (csak adminoknak)",
+    "mfaRequired": "Add meg a hitelesítő alkalmazás hatjegyű kódját.",
+    "mfaInvalid": "A kód hibás vagy már felhasználtad. Várd meg a következő kódot.",
+    "mfaEnrollmentRequired": "Az adminfiók hitelesítőjét az üzemeltetővel kell beállítani.",
+    "currentPassword": "Jelenlegi jelszó (e-mail vagy jelszó módosításához)",
+    "currentPasswordInvalid": "A jelenlegi jelszó hibás.",
+    "passwordRevokes": "Jelszócsere után minden eszközön újra be kell jelentkezned.",
+    "logoutAll": "Kijelentkezés minden eszközről",
+    "logoutFailed": "A helyi kijelentkezés megtörtént, de a szerver nem igazolta a visszavonást.",
     "receiptEmail": "Visszaigazoló e-mail",
     "receiptQueued": "Küldésre vár",
     "receiptSending": "Küldés alatt",

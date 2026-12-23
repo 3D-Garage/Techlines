@@ -33,7 +33,8 @@ function mockReqRes(body = {}) {
   return { req, res, next };
 }
 
-test("loginUser succeeds with correct credentials", async () => {
+test("loginUser succeeds with correct credentials", async (t) => {
+  t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
   const fakeUser = {
     _id: "u1",
     name: "Tester",
@@ -61,7 +62,8 @@ test("registerUser rejects duplicate email", async () => {
   assert.ok(res.nextErr instanceof Error);
 });
 
-test("registerUser creates a valid user and loginUser rejects bad credentials", async () => {
+test("registerUser creates a valid user and loginUser rejects bad credentials", async (t) => {
+  t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
   const createdUser = {
     _id: "u3",
     name: "New User",
