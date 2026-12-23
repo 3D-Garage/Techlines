@@ -1,0 +1,5 @@
+{$SHOP_HOST} {
+  reverse_proxy app:5000 {
+    header_up X-Forwarded-For {remote_host}
+  }
+}

@@ -29,6 +29,8 @@ export function createApp({ storefrontDirectory, cspMode = process.env.STOREFRON
   const allowedOrigin = corsOrigin();
   const app = express();
   app.disable("x-powered-by");
+  // Only for the private one-hop network where Caddy replaces X-Forwarded-For.
+  if (process.env.TRUST_EDGE === "true") app.set("trust proxy", 1);
 
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

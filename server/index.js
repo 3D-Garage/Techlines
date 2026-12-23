@@ -1,3 +1,4 @@
+import { checkRelease } from "./config/release.js";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import connectToDatabase from "./database.js";
@@ -8,6 +9,7 @@ import { startConfirmationWorker } from "./services/orderConfirmation.js";
 import { startCustomOrderCleanupWorker } from "./services/customOrderStorage.js";
 
 dotenv.config();
+checkRelease();
 const storefrontDirectory = process.env.SERVE_STOREFRONT === "true"
   ? fileURLToPath(new URL("../client/build", import.meta.url))
   : undefined;
