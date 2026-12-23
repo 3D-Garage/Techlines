@@ -1,5 +1,6 @@
 import { isCheckoutReady } from "./services/checkoutService.js";
 import express from "express";
+import { mountOperations } from "./services/operations.js";
 import rateLimit from "./middleware/rateLimit.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { mountStorefront } from "./middleware/storefront.js";
@@ -38,6 +39,7 @@ export function createApp({ storefrontDirectory, cspMode = process.env.STOREFRON
     next();
   });
 
+  mountOperations(app);
   app.get("/health/live", (_req, res) => res.set("Cache-Control", "no-store").json({ live: true }));
   app.get("/health/ready", (_req, res) => {
     const ready = isCheckoutReady();

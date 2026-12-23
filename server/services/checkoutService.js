@@ -18,6 +18,8 @@ const LEASE = 120 * 1000;
 const terminal = new Set(["COMPLETED", "FAILED", "EXPIRED"]);
 let initialized = false;
 let workerHealthy = false;
+let lastPoll = 0;
+export const checkoutHeartbeat = () => lastPoll;
 let provider = paypal;
 export const __setPayPalService = (service) => { provider = service || paypal; };
 const fail = (message, statusCode) => new HttpError(message, statusCode);
@@ -388,7 +390,7 @@ export async function startCheckoutWorker({ authenticate = paypal.getAccessToken
     running = true;
     try {
       await reconcilePending();
-      if (!stopped) workerHealthy = true;
+      if (!stopped) { workerHealthy = true; lastPoll = Date.now(); }
     } catch {
       workerHealthy = false;
       console.error("Checkout reconciliation unavailable");

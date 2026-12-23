@@ -26,6 +26,9 @@ const receiptLabels = {
 const canArchive = (order) => order.paymentStatus === "COMPLETED" && order.paidAt
   && order.isDelivered && order.deliveredAt && !order.archivedAt;
 
+const needsReview = payment => payment.status === "REVIEW" ||
+  (payment.status === "PROCESSING" && Date.now() - Date.parse(payment.processingStartedAt || payment.createdAt) >= 900000);
+
 const AdminConsoleScreen = () => {
   const { messages: { ui }, locale } = useLocale();
   const dispatch = useDispatch();
@@ -39,6 +42,7 @@ const AdminConsoleScreen = () => {
   const [form, setForm] = useState(emptyProduct);
   const [editingId, setEditingId] = useState(null);
   const [pendingPayments, setPendingPayments] = useState([]);
+  const [urgentOnly, setUrgentOnly] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const loadPending = async () => {
     try {
@@ -53,6 +57,7 @@ const AdminConsoleScreen = () => {
       try {
         const { data } = await axios.get("/api/checkout/admin/pending", { headers: { Authorization: `Bearer ${userInfo.token}` } });
         setPendingPayments(data);
+        setPaymentError("");
       } catch (_error) { setPaymentError("A függő fizetések nem kérdezhetők le."); }
     };
     void load();
@@ -196,10 +201,20 @@ const AdminConsoleScreen = () => {
           </TabPanel>
           <TabPanel px="0">
             {paymentError && <Alert status="error"><AlertIcon />{localizeUiError(paymentError, ui, ui.couldNotLoadPendingPayments)}</Alert>}
+            <Alert status={pendingPayments.some(needsReview) ? "warning" : "info"} mb="4" rounded="md">
+              <AlertIcon />
+              {locale === "hu-HU" ? "Egyeztetést igényel" : "Needs reconciliation"} · {pendingPayments.filter(needsReview).length}
+              {" — "}{locale === "hu-HU" ? "Kézi ellenőrzés vagy legalább 15 perce folyamatban lévő fizetés." : "Review or processing for 15 minutes or more."}
+            </Alert>
             <Button onClick={loadPending} mb="4">{ui.refresh}</Button>
+            <Checkbox ml="4" mb="4" colorScheme="purple" isChecked={urgentOnly} onChange={event => setUrgentOnly(event.target.checked)}>
+              {locale === "hu-HU" ? "Csak a sürgős tételek" : "Only urgent items"}
+            </Checkbox>
             <TableContainer><Table size="sm"><Thead><Tr><Th>{ui.checkout}</Th><Th>PayPal</Th><Th>{ui.status}</Th><Th>{ui.reservation}</Th><Th>{ui.issue}</Th><Th /></Tr></Thead>
-              <Tbody>{pendingPayments.map((payment) => <Tr key={payment._id}>
-                <Td>{payment._id}</Td><Td>{payment.paypalOrderId}</Td><Td>{paymentStatusLabel(payment.status, ui)}</Td><Td>{paymentStatusLabel(payment.reservation, ui)}</Td><Td>{paymentStatusLabel(payment.issue, ui)}</Td>
+              <Tbody>{pendingPayments.filter(p => !urgentOnly || needsReview(p)).map((payment) => <Tr key={payment._id}>
+                <Td>{payment._id}</Td><Td>{payment.paypalOrderId}</Td><Td>{paymentStatusLabel(payment.status, ui)}
+                  {needsReview(payment) && <Badge ml="2" colorScheme="orange">{locale === "hu-HU" ? "Sürgős" : "Urgent"}</Badge>}
+                </Td><Td>{paymentStatusLabel(payment.reservation, ui)}</Td><Td>{paymentStatusLabel(payment.issue, ui)}</Td>
                 <Td><Button size="xs" onClick={() => reconcilePayment(payment._id)}>{ui.recheck}</Button></Td>
               </Tr>)}</Tbody>
             </Table></TableContainer>
