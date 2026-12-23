@@ -439,8 +439,8 @@ for (const locker of [false, true]) test("invoice links survive payment retries,
   assert.equal((await api(url, { user: admin, body: { number: "INV-002" } })).status, 409);
   await confirm(checkout);
   assert.equal((await api("/api/orders", { user: admin })).data[0].invoiceNumber, body.number);
-  assert.equal((await api(url)).data.invoiceNumber, body.number);
-  assert.equal((await api(url, { user: other })).status, 404);
+  assert.equal((await api("/api/orders/" + paid._id)).data.invoiceNumber, body.number);
+  assert.equal((await api("/api/orders/" + paid._id, { user: other })).status, 404);
   assert.equal(await Order.countDocuments(), 1);
 });
 
