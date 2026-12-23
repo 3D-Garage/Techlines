@@ -106,13 +106,13 @@ export function createCustomOrderRouter({
       notification.sentAt = new Date();
     } catch (_error) {
       notification.status = "failed";
-      console.error(`Custom order admin notification failed for order ${order._id}.`);
+      console.error(`Custom order admin notification failed.`);
     }
     try {
       await OrderModel.updateOne({ _id: order._id }, { $set: { notification } });
     } catch (_error) {
       // A saved request must still succeed if recording notification delivery fails.
-      console.error(`Custom order notification state update failed for order ${order._id}.`);
+      console.error(`Custom order notification state update failed.`);
     }
 
     res.status(201).json({ _id: order._id, status: order.status, createdAt: order.createdAt });
