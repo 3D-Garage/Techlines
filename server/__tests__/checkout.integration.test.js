@@ -636,7 +636,8 @@ test("lost successful capture response is reconciled by lookup without another c
   assert.equal(captureCalls, 1);
   assert.equal(await Order.countDocuments(), 1);
 });
-test("database failure after successful capture recovers after restart initialization", async () => {
+test("database failure after successful capture recovers after restart initialization", async (t) => {
+  configureReceipts(t);
   const attempt = await create(); approve(attempt);
   const save = Order.prototype.save;
   Order.prototype.save = async () => { throw new Error("database write failure"); };
@@ -656,6 +657,7 @@ test("database failure after successful capture recovers after restart initializ
     await mongoose.disconnect();
   `], { encoding: "utf8", timeout: 30000, env: { ...process.env, CHECKOUT_TEST_URI: mongo.getUri(), CHECKOUT_TEST_DB: `checkout_test_${process.pid}`, CHECKOUT_TEST_PROVIDER_ORDER: JSON.stringify(providerOrders.get(attempt.id)) } });
   assert.equal(recovery.status, 0, recovery.stderr);
+  assert.equal(await Order.countDocuments({ "confirmation.state": "queued" }), 1);
   assert.equal(await Order.countDocuments(), 1);
   assert.equal(captureCalls, 1);
 });
@@ -907,4 +909,122 @@ test("mistakenly archived in-progress orders can be restored and delivered", asy
   await Order.updateOne({ _id: paid._id }, { $set: { paymentStatus: "PENDING" } });
   assert.equal((await api(path, { user: admin, method: "DELETE" })).status, 409);
   assert.equal((await api("/api/orders/invalid/restore", { user: admin, body: {} })).status, 404);
+});
+
+
+function configureReceipts(t) {
+  const values = {
+    ORDER_EMAIL_MODE: "test", ORDER_EMAIL_TEST_TO: "sink@example.com", SMTP_FROM: "sender@example.com",
+    ORDER_SUPPORT_EMAIL: "help@example.com", ORDER_TERMS_URL: "https://shop.example.com/terms/v1", ORDER_TERMS_VERSION: "v1",
+  };
+  for (const [key, value] of Object.entries(values)) {
+    const old = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
+  }
+}
+
+test("one durable confirmation survives duplicate confirmation, SMTP errors, retries and competing workers", async t => {
+  configureReceipts(t);
+  const { deliverNext, confirmationMessage } = await import("../services/orderConfirmation.js");
+  const attempt = await create({ language: "en", email: "wrong@example.com" });
+  process.env.ORDER_TERMS_VERSION = "v2";
+  approve(attempt);
+  const paid = await confirm(attempt);
+  assert.equal(paid.status, 200);
+  assert.equal((await confirm(attempt)).status, 200);
+  assert.equal(await Order.countDocuments({ "confirmation.state": "queued" }), 1);
+  const id = paid.data._id;
+  const job = async () => (await Order.findById(id).select("+confirmation")).confirmation;
+  const retry = user => api(`/api/orders/${id}/confirmation/retry`, { user, body: {} });
+  assert.equal((await retry(owner)).status, 403);
+  assert.equal((await retry(admin)).status, 409);
+  const send = async () => { throw new Error("private smtp error"); };
+  for (let n = 1; n <= 5; n++) {
+    const now = (await job()).nextAt;
+    assert.equal(await deliverNext({ send, now }), true);
+    assert.equal((await job()).attempts, n);
+    if (n < 5) assert.equal(await deliverNext({ send, now }), false);
+  }
+  assert.equal((await job()).state, "failed");
+  const listing = await api("/api/orders", { user: admin });
+  assert.deepEqual(listing.data[0].confirmation, { state: "failed", attempts: 5 });
+  assert.equal((await api(`/api/orders/${id}`)).data.confirmation, undefined);
+  assert.deepEqual((await Promise.all([retry(admin), retry(admin)])).map(r => r.status).sort(), [202, 409]);
+  const messages = [];
+  const deliver = async order => { messages.push(confirmationMessage(order)); };
+  await Promise.all([deliverNext({ send: deliver }), deliverNext({ send: deliver })]);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].to, "sink@example.com");
+  assert.match(messages[0].text, /Total paid: 2,490 Ft/);
+  assert.match(messages[0].text, /terms\/v1/);
+  assert.match(messages[0].text, /\(v1\)/);
+  assert.equal((await job()).state, "sent");
+  assert.equal((await retry(admin)).status, 409);
+  await confirm(attempt);
+  assert.equal(await deliverNext({ send: deliver }), false);
+  assert.equal(captureCalls, 1);
+  assert.equal(await Order.countDocuments(), 1);
+  assert.equal((await Product.findById(product._id)).stock, 2);
+});
+
+test("a fresh process reclaims an expired delivery lease and submits real SMTP DATA to a local test mailbox", async t => {
+  configureReceipts(t);
+  const { createServer } = await import("node:net");
+  const { once } = await import("node:events");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const { deliverNext } = await import("../services/orderConfirmation.js");
+  const attempt = await create(foxpostInput());
+  approve(attempt);
+  const paid = await confirm(attempt);
+  assert.equal(paid.status, 200);
+  const id = paid.data._id;
+  await Order.updateOne({ _id: id }, { $set: {
+    "confirmation.state": "sending", "confirmation.lease": "dead-process",
+    "confirmation.nextAt": new Date(Date.now() + 120000),
+  } });
+  assert.equal(await deliverNext({ send: async () => assert.fail("busy lease") }), false);
+  await Order.updateOne({ _id: id }, { $set: { "confirmation.nextAt": new Date(0) } });
+
+  const inbox = [];
+  const server = createServer(socket => {
+    let buffer = "", data = null;
+    socket.setEncoding("utf8");
+    socket.write("220 localhost ESMTP\r\n");
+    socket.on("data", chunk => {
+      buffer += chunk;
+      while (buffer.includes("\r\n")) {
+        const end = buffer.indexOf("\r\n");
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (data !== null) {
+          if (line !== ".") { data.push(line); continue; }
+          inbox.push(data.join("\n"));
+          data = null;
+          socket.write("250 accepted\r\n");
+        } else if (line === "DATA") { data = []; socket.write("354 go ahead\r\n"); }
+        else if (line === "QUIT") socket.end("221 bye\r\n");
+        else if (line.startsWith("RCPT TO:") && !line.includes("<sink@example.com>")) socket.write("550 refused\r\n");
+        else socket.write("250 OK\r\n");
+      }
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import mongoose from "mongoose";
+    import { deliverNext } from "./server/services/orderConfirmation.js";
+    await mongoose.connect(process.env.QA_URI, { dbName: process.env.QA_DB, autoIndex: false });
+    await deliverNext();
+    await mongoose.disconnect();
+  `], { timeout: 30000, env: { ...process.env, QA_URI: mongo.getUri(), QA_DB: `checkout_test_${process.pid}`,
+    SMTP_HOST: "127.0.0.1", SMTP_PORT: String(server.address().port), SMTP_SECURE: "false", SMTP_USER: "", SMTP_PASS: "" } });
+  assert.equal(inbox.length, 1);
+  assert.ok(inbox[0].includes("order-" + id + "@example.com"));
+  assert.ok(inbox[0].includes("sink@example.com"));
+  assert.ok(!inbox[0].includes(owner.email));
+  assert.equal((await Order.findById(id).select("+confirmation")).confirmation.state, "sent");
+  assert.equal(captureCalls, 1);
 });

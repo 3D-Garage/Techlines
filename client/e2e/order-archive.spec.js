@@ -73,3 +73,33 @@ test("customers still see archived purchases in their own history", async ({ pag
   await expect(row.getByText("1 × Bracket")).toBeVisible();
   await expect(row.getByRole("button", { name: /restore|archive/i })).toHaveCount(0);
 });
+
+test("admin retries a failed email without repeating payment or altering delivery", async ({ page }) => {
+  const order = {
+    _id: "paid", username: "Buyer", createdAt: "2026-10-05T12:00:00Z", totalPrice: 2490,
+    orderItems: [{ _id: "one", name: "Bracket", qty: 1 }],
+    paymentStatus: "COMPLETED", isDelivered: false, confirmation: { state: "failed", attempts: 5 },
+  };
+  const writes = [];
+  await page.addInitScript(() => localStorage.setItem("userInfo", JSON.stringify({
+    _id: "admin", name: "Test Admin", token: "admin-token", isAdmin: true, expiresAt: Date.now() + 900000,
+  })));
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET") {
+      writes.push(request.method() + " " + path);
+      order.confirmation = { state: "queued", attempts: 0 };
+      return route.fulfill({ status: 202, json: order.confirmation });
+    }
+    return route.fulfill({ json: path === "/api/orders" ? [order] : [] });
+  });
+  await page.goto("/admin-console");
+  await page.getByRole("tab", { name: "Rendelések", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: "Buyer" });
+  await expect(row.getByText("Sikertelen küldés")).toBeVisible();
+  await row.getByRole("button", { name: "Újrapróbálás" }).click();
+  await expect(row.getByText("Küldésre vár")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Újrapróbálás" })).toHaveCount(0);
+  expect(writes).toEqual(["POST /api/orders/paid/confirmation/retry"]);
+});

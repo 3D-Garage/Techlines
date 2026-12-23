@@ -157,3 +157,7 @@ and [Nodemailer SMTP configuration](https://nodemailer.com/smtp).
 # techlines
 
 [![CodeScene Code Health](https://codescene.io/projects/39261/status-badges/code-health)](https://codescene.io/projects/39261)
+
+## Catalog order email
+
+See [confirmation delivery and retry setup](docs/ORDER_CONFIRMATIONS.md) before enabling SMTP delivery for catalog orders.

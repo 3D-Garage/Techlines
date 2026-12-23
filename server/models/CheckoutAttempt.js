@@ -8,6 +8,7 @@ const checkoutSchema = new mongoose.Schema({
   fingerprint: { type: String, required: true },
   snapshot: { type: Order.schema, required: true, excludeIndexes: true },
   quote: { type: mongoose.Schema.Types.Mixed, required: true },
+  receipt: { language: String, mode: String, termsUrl: String, termsVersion: String },
   merchantId: { type: String, required: true },
   createRequestId: { type: String, required: true },
   captureRequestId: { type: String, required: true },
