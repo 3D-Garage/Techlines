@@ -6,6 +6,7 @@ import Order from "../models/Order.js";
 import CustomOrder from "../models/CustomOrder.js";
 
 dotenv.config();
+if (process.env.NODE_ENV === "production" || ["staging", "production"].includes(process.env.APP_ENV) || /\/techlines_(staging|production)(\?|$)/.test(process.env.MONGO_URI || "")) throw new Error("Development seed disabled for deployments.");
 
 const products = [
   {
