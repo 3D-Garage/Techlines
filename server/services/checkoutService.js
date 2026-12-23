@@ -76,9 +76,11 @@ async function transaction(callback) {
   finally { await session.endSession(); }
 }
 
-export function normalizeCheckoutInput(body = {}) {
+export function normalizeCheckoutInput(body = {}, savedMethod) {
   if (typeof body.requestId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(body.requestId)) throw fail("A valid requestId is required.", 400);
-  if (!SUPPORTED_SHIPPING_METHODS.has(body.shippingMethod)) throw fail("Unsupported shipping method", 400);
+  // Only an existing checkout may replay a retired delivery method.
+  const legacyReplay = (savedMethod === "standard" || savedMethod === "express") && body.shippingMethod === savedMethod;
+  if (!legacyReplay && !SUPPORTED_SHIPPING_METHODS.has(body.shippingMethod)) throw fail("Unsupported shipping method", 400);
   checkDestination(body);
   if (body.shippingMethod === "foxpost") {
     const foxpostLockerId = typeof body.foxpostLockerId === "string" || typeof body.foxpostLockerId === "number" ? String(body.foxpostLockerId) : "";
@@ -145,14 +147,14 @@ export async function createCheckout(user, body = {}) {
         const input = normalizeCheckoutInput(body);
         if (!Number.isSafeInteger(body.expectedTotal) || body.expectedTotal <= 0) throw fail("A megjelenített ajánlat egész forintban számolt végösszege (expectedTotal) szükséges.", 400);
         // Only new requests resolve the directory and recalculate prices.
-        const foxpostLocker = input.shippingMethod === "foxpost" ? await resolveFoxpostLocker(input.foxpostLockerId) : undefined;
+        const foxpostLocker = await resolveFoxpostLocker(input.foxpostLockerId);
         const quote = await calculateOrderPricing(input);
         if (quote.total !== body.expectedTotal) throw Object.assign(fail("Az ajánlat összege megváltozott. Fogadd el az új összeget a fizetés indításához.", 409), { code: "QUOTE_CHANGED", quote });
         const snapshot = new Order({
           user: user._id, username: user.name, email: user.email,
           orderItems: quote.items.map((item) => ({ name: item.name, image: item.image, qty: item.qty, price: item.unitPrice, product_id: item.productId })),
           shippingMethod: input.shippingMethod, recipientPhone: input.recipientPhone, foxpostLocker,
-          shippingAddress: foxpostLocker ? lockerShippingAddress(foxpostLocker) : input.shippingAddress, shippingPrice: quote.shippingPrice, totalPrice: quote.total, paymentMethod: "PayPal",
+          shippingAddress: lockerShippingAddress(foxpostLocker), shippingPrice: quote.shippingPrice, totalPrice: quote.total, paymentMethod: "PayPal",
         });
         await snapshot.validate();
         candidate = {
@@ -180,7 +182,7 @@ export async function createCheckout(user, body = {}) {
     attempt = await CheckoutAttempt.findById(decision.checkout);
     if (!attempt) throw fail("The saved checkout is unavailable. Please retry later.", 503);
   }
-  const input = normalizeCheckoutInput(body);
+  const input = normalizeCheckoutInput(body, attempt.quote.shippingMethod);
   const fingerprint = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   if (attempt.fingerprint !== fingerprint) throw fail("requestId was already used for different checkout data.", 409);
   if (attempt.status === "CREATING") await processCheckout(attempt._id);

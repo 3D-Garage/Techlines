@@ -1,6 +1,6 @@
 # FOXPOST csomagautomata, kézi feladás
 
-A katalógustermékek pénztárában a `shippingMethod` értéke `standard`, `express` vagy `foxpost`. A FOXPOST díja 1 490 Ft; 10 000 Ft vagy magasabb termékösszegnél ingyenes. Az egyedi nyomtatási kérelmek folyamata változatlan.
+A katalógustermékek pénztárában új ajánlat és fizetés csak `shippingMethod: "foxpost"` értékkel indítható. A FOXPOST díja 1 490 Ft; 10 000 Ft vagy magasabb termékösszegnél ingyenes. Az egyedi nyomtatási kérelmek folyamata változatlan.
 
 ## Automatalista és kiválasztás
 
@@ -12,13 +12,13 @@ Csak `FOXPOST A-BOX` és `FOXPOST Z-BOX` típusú, `HU` országú, `pick up` szo
 
 A widget JSON üzeneteit a kliens csak `https://cdn.foxpost.hu` eredetről és az aktuális iframe ablakból fogadja el. Az üzenetből csak a pontazonosítót használja, a megjelenített pontot a szerver engedélyezett listájából veszi.
 
-Az iframe betöltésére 20 másodperces időkorlát vonatkozik. A `load` esemény kizárólag a keret betöltését jelzi; a hivatalos dokumentáció nem ír le működéskész üzenetet. Belső térkép- vagy listahibát ezért nem próbálunk automatikusan felismerni. A segítségszöveg és az újratöltési gomb mindig elérhető; az ablak bezárása után másik szállítási mód választható.
+Az iframe betöltésére 20 másodperces időkorlát vonatkozik. A `load` esemény kizárólag a keret betöltését jelzi; a hivatalos dokumentáció nem ír le működéskész üzenetet. Belső térkép- vagy listahibát ezért nem próbálunk automatikusan felismerni. A segítségszöveg és az újratöltési gomb mindig elérhető; lista- vagy térképhiba esetén a kiválasztást újra kell próbálni.
 
 ## Fizetés és helyreállítás
 
 FOXPOST esetén az új `POST /api/paypal/create-order` kérésben `items`, `requestId`, `expectedTotal`, `shippingMethod: "foxpost"`, `foxpostLockerId`, `recipientPhone` szükséges. Saját `shippingAddress` nem szükséges; a beküldött cím és automataadatok nem írják felül a hivatalos adatokat. A magyar mobiltelefonszám `+36` formára normalizálódik; elfogadott előhívók: 20, 30, 31, 50, 51, 70, utánuk hét számjeggyel. Ugyanez a szabály érvényes a felületen, a backendben és a rendelésmodellben. A címzett neve és e-mailje a hitelesített fiókból származik.
 
-Minden szállítási mód új fizetésénél kötelező az `expectedTotal`, a megjelenített ajánlat egész forintos végösszege. A szerver újraszámolja az ajánlatot. Eltéréskor `409` válasz érkezik `{ code: "QUOTE_CHANGED", creationRejected: true, quote }` adatokkal, checkout-mentés és PayPal-hívás nélkül. A felület megmutatja a korábbi és az új végösszeget, frissíti az összesítést, és letiltja a fizetést az „Új összeg elfogadása” gomb megnyomásáig. Nincs automatikus fizetésindítás. Elfogadás után a következő kérés új `requestId`-t és az új `expectedTotal` értéket kapja. Újabb árváltozás újabb elfogadást igényel. A függő elfogadást a `checkoutQuoteChange:<userId>` kulcs újratöltés után is megőrzi.
+Új fizetésnél kötelező az `expectedTotal`, a megjelenített ajánlat egész forintos végösszege. A szerver újraszámolja az ajánlatot. Eltéréskor `409` válasz érkezik `{ code: "QUOTE_CHANGED", creationRejected: true, quote }` adatokkal, checkout-mentés és PayPal-hívás nélkül. A felület megmutatja a korábbi és az új végösszeget, frissíti az összesítést, és letiltja a fizetést az „Új összeg elfogadása” gomb megnyomásáig. Nincs automatikus fizetésindítás. Elfogadás után a következő kérés új `requestId`-t és az új `expectedTotal` értéket kapja. Újabb árváltozás újabb elfogadást igényel. A függő elfogadást a `checkoutQuoteChange:<userId>` kulcs újratöltés után is megőrzi.
 
 Az `expectedTotal` nem része a bemeneti ujjlenyomatnak. A már mentett checkout ismétlése a rögzített ajánlatot használja, és régi kérés `expectedTotal` nélkül is folytatható.
 
@@ -28,7 +28,7 @@ Az új rendelés és a checkout-pillanatkép menti a szállítási módot, a nor
 
 Az ismételt kérés az aggregált termékmennyiségeket, a szállítási módot, a pontazonosítót és a normalizált telefonszámot hasonlítja össze. Azonos kérés a már mentett pillanatképet használja új listalekérés nélkül. A lista későbbi változása vagy kiesése nem akadályozza a meglévő fizetés folytatását és visszaellenőrzését.
 
-A pénztár piszkozatát a `shippingDraft:<userId>`, az aktív fizetést az `activeCheckout:<userId>` helyi tárkulcs őrzi. A házhozszállítási cím módváltáskor megmarad. Az előkészített és folyamatban lévő fizetés szállítási adatai zároltak. Új fizetéshez aktuális szerveroldali árajánlat, elérhető pont és érvényes telefonszám kell. Lista-, widget- és ajánlathiba esetén újratöltés lehetséges.
+A pénztár piszkozatát a `shippingDraft:<userId>`, az aktív fizetést az `activeCheckout:<userId>` helyi tárkulcs őrzi. A korábban mentett házhoz szállítási piszkozat helyett a pénztár automataválasztást kér. Az előkészített és folyamatban lévő fizetés szállítási adatai zároltak. Új fizetéshez aktuális szerveroldali árajánlat, elérhető pont és érvényes telefonszám kell. Lista-, widget- és ajánlathiba esetén újratöltés lehetséges.
 
 A szállítási űrlap csak az aktuális fiók piszkozatát tölti vissza. Be- és kijelentkezéskor a szállítási Redux-adatok és a kiválasztott szállítási mód alaphelyzetbe állnak, a fiókhoz tartozó helyi piszkozat és fizetéshelyreállítás viszont megmarad. Másik fiók nem örökölhet címet, telefonszámot vagy automatát a közös memóriabeli állapotból.
 
@@ -63,9 +63,9 @@ Automatikus csomaglétrehozás, címkenyomtatás, státuszkövetés és utánvé
 
 ### Ellenőrzött állapot – 2026. október 5.
 
-157 backendteszt, 77 frontendteszt és 24 checkout-böngészőteszt sikeres; a frontend production build elkészült. A böngészőtesztek a növekvő és csökkenő ár elfogadását mindhárom szállítási módnál, az ismételt árváltozást, minden zárolt állapotot, a terminális állapot utáni újraindítást és az elveszett létrehozási válasz helyreállítását is lefedik.
+A korábbi, három szállítási módot támogató verzióban 157 backendteszt, 77 frontendteszt és 24 checkout-böngészőteszt sikeres; a frontend production build elkészült. A böngészőtesztek a növekvő és csökkenő ár elfogadását mindhárom szállítási módnál, az ismételt árváltozást, minden zárolt állapotot, a terminális állapot utáni újraindítást és az elveszett létrehozási válasz helyreállítását is lefedik.
 
-A backend regressziós tesztjei mindhárom szállítási módnál késleltetik a korábbi kérés pillanatkép-validációját: a közben véglegesen elutasított kérésből később sem keletkezhet checkout vagy PayPal-megrendelés. Ellenőrzik az újraindítás utáni elutasítás-visszajátszást, a létrehozás győzelmét késleltetett árváltozási hiba ellen, a párhuzamos elutasításokat és a döntés tranzakciós visszagörgetését is. A frontend regressziós tesztjei a fiókváltás utáni üres szállítási adatokat és az eredeti fiók saját piszkozatának visszaállítását ellenőrzik.
+A backend regressziós tesztjei FOXPOST-rendelésnél késleltetik a korábbi kérés pillanatkép-validációját: a közben véglegesen elutasított kérésből később sem keletkezhet checkout vagy PayPal-megrendelés. Ellenőrzik az újraindítás utáni elutasítás-visszajátszást, a létrehozás győzelmét késleltetett árváltozási hiba ellen, a párhuzamos elutasításokat és a döntés tranzakciós visszagörgetését is. A frontend regressziós tesztjei a fiókváltás utáni üres szállítási adatokat és az eredeti fiók saját piszkozatának visszaállítását ellenőrzik.
 
 A megszakítás regressziós tesztje tényleges PayPal `onCancel` eseményt szimulál, majd a webshop kosár- és termékoldali gombjaival törli az A terméket, hozzáadja a B terméket, új automatát választ, és új checkoutot indít. Külön teszt ellenőrzi a korábban beragadt `READY` fizetés kézi feloldását. Backendtesztek igazolják, hogy a megszakítás és a capture versenye ugyanazt a zárat használja, továbbá bizonytalan vagy már feldolgozott fizetés nem veszhet el.
 

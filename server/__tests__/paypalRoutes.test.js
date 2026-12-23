@@ -32,12 +32,12 @@ function mockReqRes(body = {}, user = { _id: "u1" }) {
 const PRODUCT_ID_ONE = "507f1f77bcf86cd799439011";
 const PRODUCT_ID_TWO = "507f1f77bcf86cd799439012";
 
-test("standard shipping below 10,000 Ft adds 1,490 Ft", async () => {
+test("FOXPOST shipping below 10,000 Ft adds 1,490 Ft", async () => {
   Product.findById = async (id) => ({ _id: id, name: `Product ${id}`, price: 3490 });
 
   const quote = await calculateOrderPricing({
     items: [{ productId: PRODUCT_ID_ONE, qty: 2 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.deepEqual(quote, {
@@ -52,31 +52,31 @@ test("standard shipping below 10,000 Ft adds 1,490 Ft", async () => {
       },
     ],
     subtotal: 6980,
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
     shippingPrice: 1490,
     total: 8470,
     currency: "HUF",
   });
 });
 
-test("standard shipping at exactly 10,000 Ft is free", async () => {
+test("FOXPOST shipping at exactly 10,000 Ft is free", async () => {
   Product.findById = async (id) => ({ _id: id, name: `Product ${id}`, price: 5000 });
 
   const quote = await calculateOrderPricing({
     items: [{ productId: PRODUCT_ID_ONE, qty: 2 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.equal(quote.shippingPrice, 0);
   assert.equal(quote.total, 10000);
 });
 
-test("standard shipping above 10,000 Ft is free", async () => {
+test("FOXPOST shipping above 10,000 Ft is free", async () => {
   Product.findById = async (id) => ({ _id: id, name: `Product ${id}`, price: 6000 });
 
   const quote = await calculateOrderPricing({
     items: [{ productId: PRODUCT_ID_ONE, qty: 2 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.equal(quote.shippingPrice, 0);
@@ -90,16 +90,8 @@ for (const subtotal of [9999, 10000, 10001]) test(`FOXPOST pricing at ${subtotal
   assert.equal(quote.total, subtotal + (subtotal < 10000 ? 1490 : 0));
 });
 
-test("express shipping always charges 3,990 Ft", async () => {
-  Product.findById = async (id) => ({ _id: id, name: `Product ${id}`, price: 1000 });
-
-  const quote = await calculateOrderPricing({
-    items: [{ productId: PRODUCT_ID_ONE, qty: 2 }],
-    shippingMethod: "express",
-  });
-
-  assert.equal(quote.shippingPrice, 3990);
-  assert.equal(quote.total, 5990);
+for (const shippingMethod of ["standard", "express"]) test(`retired ${shippingMethod} cannot be quoted`, async () => {
+  await assert.rejects(() => calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 2 }], shippingMethod }), /Unsupported shipping method/);
 });
 
 test("unsupported shipping method is rejected", async () => {
@@ -115,7 +107,7 @@ test("product price is read from the database and not trusted from cart state", 
 
   const quote = await calculateOrderPricing({
     items: [{ productId: PRODUCT_ID_ONE, qty: 3 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.equal(quote.items[0].unitPrice, 2500);
@@ -128,7 +120,7 @@ test("client-supplied price is ignored", async () => {
 
   const quote = await calculateOrderPricing({
     items: [{ productId: PRODUCT_ID_ONE, qty: 2, unitPrice: 99999 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.equal(quote.items[0].unitPrice, 3490);
@@ -147,7 +139,7 @@ test("multiple order items are priced and totaled together", async () => {
       { productId: PRODUCT_ID_ONE, qty: 2 },
       { productId: PRODUCT_ID_TWO, qty: 3 },
     ],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
   });
 
   assert.equal(quote.subtotal, 8500);
@@ -160,11 +152,11 @@ test("missing or invalid product is rejected", async () => {
     id === PRODUCT_ID_ONE ? null : { _id: id, name: `Product ${id}`, price: 1000 };
   await assert.rejects(
     () =>
-      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 1 }], shippingMethod: "standard" }),
+      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 1 }], shippingMethod: "foxpost" }),
     /product not found/i,
   );
   await assert.rejects(
-    () => calculateOrderPricing({ items: [{ productId: "bad-id", qty: 1 }], shippingMethod: "standard" }),
+    () => calculateOrderPricing({ items: [{ productId: "bad-id", qty: 1 }], shippingMethod: "foxpost" }),
     /invalid product id/i,
   );
 });
@@ -174,17 +166,17 @@ test("invalid quantity is rejected", async () => {
 
   await assert.rejects(
     () =>
-      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 0 }], shippingMethod: "standard" }),
+      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 0 }], shippingMethod: "foxpost" }),
     /quantity/i,
   );
   await assert.rejects(
     () =>
-      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: -1 }], shippingMethod: "standard" }),
+      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: -1 }], shippingMethod: "foxpost" }),
     /quantity/i,
   );
   await assert.rejects(
     () =>
-      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 1.5 }], shippingMethod: "standard" }),
+      calculateOrderPricing({ items: [{ productId: PRODUCT_ID_ONE, qty: 1.5 }], shippingMethod: "foxpost" }),
     /quantity/i,
   );
 });
@@ -194,7 +186,7 @@ test("quote handler returns server-generated quote and ignores manipulated clien
 
   const { req, res, next } = mockReqRes({
     items: [{ productId: PRODUCT_ID_ONE, qty: 2, unitPrice: 99999 }],
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
     shippingPrice: 99999,
     subtotal: 99999,
     total: 99999,
@@ -216,7 +208,7 @@ test("quote handler returns server-generated quote and ignores manipulated clien
       },
     ],
     subtotal: 6980,
-    shippingMethod: "standard",
+    shippingMethod: "foxpost",
     shippingPrice: 1490,
     total: 8470,
     currency: "HUF",

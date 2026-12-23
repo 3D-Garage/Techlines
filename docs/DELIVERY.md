@@ -1,16 +1,19 @@
-# Domestic catalog rollout
+# Catalog delivery
 
-This release assumes deliveries within Hungary only. Quotes without an address
-are domestic estimates. The API validates supplied destinations again before
-creating payment. A locker comes from the approved Hungarian directory.
+New quotes and payments accept only `foxpost` for eligible A-BOX and Z-BOX
+lockers in Hungary. Pickup costs HUF 1,490 below a product subtotal of
+HUF 10,000 and is free at or above that threshold. The product page and
+checkout make no dispatch or delivery deadline commitment.
 
-| Service | Below HUF 10,000 | From HUF 10,000 |
-| --- | ---: | ---: |
-| Standard and FOXPOST | 1490 | 0 |
-| Express | 3990 | 3990 |
+The cart can request a quote before locker selection. Payment requires a
+Hungarian mobile number and an eligible locker ID. The server resolves
+the address from its directory. If the directory is unavailable, retry
+the selection before payment. Home delivery is unavailable.
 
-Before launch the shop owner must approve the existing express dispatch promise
-(24 hours, not delivery), confirm whether any further delivery or warranty terms
-apply and verify the monitored reply address with a test purchase (#41).
-Update both locales together with any price changes. Keep checkout disabled
-until these checks are complete. No international service is enabled.
+Old drafts switch to locker selection. Existing checkouts retain their
+frozen terms and can resume with their original request key and matching
+input. Historical orders and custom printing requests are unchanged.
+
+See [FOXPOST](FOXPOST.md) for manual dispatch and widget verification.
+The PayPal Sandbox smoke test uses a fixed test locker. Verify the live
+directory separately and confirm the monitored support address before launch.

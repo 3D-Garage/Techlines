@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { __setFoxpostDirectory } from "../services/foxpostService.js";
 import Product from "../models/Product.js";
 import CheckoutAttempt from "../models/CheckoutAttempt.js";
 import Order from "../models/Order.js";
@@ -37,8 +38,12 @@ try {
   __setPayPalService({ ...paypal, createOrder: (payload) => paypal.createOrder({ ...payload, returnUrl: receiptServer.returnUrl, cancelUrl: receiptServer.cancelUrl }) });
   const product = await Product.create({ name: "Sandbox security acceptance", image: "/favicon.png", brand: "Test", category: "Test", description: "Isolated Sandbox acceptance", price: 1000, stock: 1 });
   const user = { _id: new mongoose.Types.ObjectId(), name: "Sandbox Test Customer", email: "sandbox-test@example.com" };
-  checkout = await createCheckout(user, { requestId: randomUUID(), expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], shippingMethod: "standard",
-    shippingAddress: { address: "Sandbox utca 1", city: "Budapest", postalCode: "1111", country: "HU" } });
+  // Keep the PayPal acceptance check independent of live locker availability.
+  const locker = { place_id: "12345", operator_id: "hu123", type: "A-BOX", name: "FOXPOST Sandbox",
+    address: "1111 Budapest, Sandbox utca 1", street: "Sandbox utca 1", city: "Budapest", postalCode: "1111", country: "HU" };
+  __setFoxpostDirectory({ getLockers: async () => [locker] });
+  checkout = await createCheckout(user, { requestId: randomUUID(), expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], shippingMethod: "foxpost",
+    foxpostLockerId: locker.place_id, recipientPhone: "+36301234567" });
   if (!checkout.paypalOrderId) throw new Error("Sandbox order creation is pending or failed; rerun after checking configuration");
   const paypalOrder = await paypal.getOrder(checkout.paypalOrderId);
   const approval = paypalOrder.links?.find((link) => ["approve", "payer-action"].includes(link.rel));
@@ -52,11 +57,11 @@ try {
       const order = await Order.findById(current.order);
       await order.validate();
       const storedProduct = await Product.findById(product._id);
-      if (order.paymentStatus !== "COMPLETED" || order.totalPrice !== 2490 || !order.paypalCaptureId || storedProduct.stock !== 0 || order.shippingAddress.address !== "Sandbox utca 1") throw new Error("Sandbox acceptance assertions failed");
+      if (order.paymentStatus !== "COMPLETED" || order.totalPrice !== 2490 || !order.paypalCaptureId || storedProduct.stock !== 0 || order.shippingAddress.address !== locker.street || order.foxpostLocker?.place_id !== locker.place_id) throw new Error("Sandbox acceptance assertions failed");
       await processCheckout(checkout._id);
       if (await Order.countDocuments() !== 1 || (await Product.findById(product._id)).stock !== 0) throw new Error("Sandbox duplicate confirmation assertions failed");
       apiVerified = true;
-      console.log("API_PASS: actual Sandbox capture, validated paid order, webshop address and exactly-once stock/order. Waiting for the browser receipt.");
+      console.log("API_PASS: actual Sandbox capture, validated paid order, locker address and exactly-once stock/order. Waiting for the browser receipt.");
       const receiptDeadline = Date.now() + 60000;
       while (!receiptSeen && Date.now() < receiptDeadline) await new Promise((done) => setTimeout(done, 250));
       if (!receiptSeen) throw new Error(`Payment API succeeded, but browser return is unverified. Open ${receiptServer.returnUrl} while this test is running to inspect the receipt.`);

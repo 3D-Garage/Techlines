@@ -101,7 +101,7 @@ async function api(path, { user = owner, body, method = body ? "POST" : "GET", o
   });
   return { status: response.status, body: await response.json() };
 }
-const input = (extra = {}) => ({ requestId: "qa-request-123", expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], shippingMethod: "standard", shippingAddress: address, ...extra });
+const input = (extra = {}) => ({ requestId: "qa-request-123", expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], shippingMethod: "foxpost", foxpostLockerId: "12345", recipientPhone: "+36301234567", ...extra });
 async function create(extra = {}) {
   const result = await api("/api/paypal/create-order", { body: input(extra) });
   assert.equal(result.status, 200, JSON.stringify(result.body));
@@ -204,7 +204,9 @@ for (const [label, override, status] of [
   ["array quantity", { items: [{ productId: "507f1f77bcf86cd799439011", qty: [1] }] }, 400],
   ["unsupported shipping", { shippingMethod: "teleport" }, 400],
   ["operator shipping", { shippingMethod: { $ne: null } }, 400],
-  ["incomplete address", { shippingAddress: { country: "HU" } }, 400],
+  ["missing locker", { foxpostLockerId: null }, 400],
+  ["standard delivery", { shippingMethod: "standard", shippingAddress: address }, 400],
+  ["express delivery", { shippingMethod: "express", shippingAddress: address }, 400],
   ["invalid country", { shippingAddress: { ...address, country: "ZZ" } }, 400],
   ["invalid expected total", { expectedTotal: "2490" }, 400],
   ["missing product", { items: [{ productId: "507f1f77bcf86cd799439099", qty: 1 }] }, 404],
@@ -218,35 +220,32 @@ for (const [label, override, status] of [
   });
 }
 
-for (const shippingMethod of ["standard", "express", "foxpost"]) {
-  test(`${shippingMethod} checkout freezes server identity, prices, HUF and PayPal despite forged client fields`, async () => {
-    const expectedTotal = shippingMethod === "express" ? 4990 : 2490;
-    const attempt = await create({ shippingMethod, expectedTotal,
-      ...(shippingMethod === "foxpost" ? { foxpostLockerId: "12345", recipientPhone: "+36301234567" } : {}),
-      user: String(other._id), username: "Forged", email: "forged@example.com", paymentMethod: "CashOnDelivery", paymentStatus: "COMPLETED",
-      totalPrice: 1, shippingPrice: 0, subtotal: 1, total: 1, currency: "USD", paypalOrderId: "forged", paypalCaptureId: "forged",
-      items: [{ productId: String(product._id), qty: 1, price: 1, name: "Forged", image: "/forged.png" }],
-    });
-    const stored = await CheckoutAttempt.findById(attempt.checkoutId);
-    assert.equal(String(stored.user), String(owner._id));
-    assert.equal(stored.snapshot.username, owner.name);
-    assert.equal(stored.snapshot.email, owner.email);
-    assert.equal(stored.snapshot.paymentMethod, "PayPal");
-    assert.equal(stored.snapshot.paymentStatus, "PENDING");
-    assert.equal(stored.snapshot.paypalCaptureId, undefined);
-    assert.equal(stored.snapshot.orderItems[0].name, product.name);
-    assert.equal(stored.snapshot.orderItems[0].image, product.image);
-    assert.equal(stored.snapshot.orderItems[0].price, 1000);
-    assert.equal(stored.quote.total, expectedTotal);
-    assert.equal(stored.quote.currency, "HUF");
-    assert.equal(calls.create[0].total, expectedTotal);
-    assert.equal(calls.create[0].merchantId, "qa-merchant");
-    assert.equal(calls.create[0].fullName, owner.name);
-    assert.equal(calls.capture.length, 0);
-    assert.equal((await Product.findById(product._id)).stock, 3);
-    assert.equal(await Order.countDocuments(), 0);
+test(`FOXPOST checkout freezes server identity, prices, HUF and PayPal despite forged client fields`, async () => {
+  const expectedTotal = 2490;
+  const attempt = await create({ expectedTotal,
+    user: String(other._id), username: "Forged", email: "forged@example.com", paymentMethod: "CashOnDelivery", paymentStatus: "COMPLETED",
+    totalPrice: 1, shippingPrice: 0, subtotal: 1, total: 1, currency: "USD", paypalOrderId: "forged", paypalCaptureId: "forged",
+    items: [{ productId: String(product._id), qty: 1, price: 1, name: "Forged", image: "/forged.png" }],
   });
-}
+  const stored = await CheckoutAttempt.findById(attempt.checkoutId);
+  assert.equal(String(stored.user), String(owner._id));
+  assert.equal(stored.snapshot.username, owner.name);
+  assert.equal(stored.snapshot.email, owner.email);
+  assert.equal(stored.snapshot.paymentMethod, "PayPal");
+  assert.equal(stored.snapshot.paymentStatus, "PENDING");
+  assert.equal(stored.snapshot.paypalCaptureId, undefined);
+  assert.equal(stored.snapshot.orderItems[0].name, product.name);
+  assert.equal(stored.snapshot.orderItems[0].image, product.image);
+  assert.equal(stored.snapshot.orderItems[0].price, 1000);
+  assert.equal(stored.quote.total, expectedTotal);
+  assert.equal(stored.quote.currency, "HUF");
+  assert.equal(calls.create[0].total, expectedTotal);
+  assert.equal(calls.create[0].merchantId, "qa-merchant");
+  assert.equal(calls.create[0].fullName, owner.name);
+  assert.equal(calls.capture.length, 0);
+  assert.equal((await Product.findById(product._id)).stock, 3);
+  assert.equal(await Order.countDocuments(), 0);
+});
 
 test("a forged displayed total returns QUOTE_CHANGED before payment or reservation", async () => {
   const result = await api("/api/paypal/create-order", { body: input({ expectedTotal: 1 }) });
@@ -303,7 +302,7 @@ test("HTTP concurrent confirmation and owned/archived replays produce one schema
   assert.equal(paid.status, 200);
   assert.equal(paid.body.paymentStatus, "COMPLETED");
   assert.equal(paid.body.orderItems[0].image, product.image);
-  assert.equal(paid.body.shippingAddress.address, address.address);
+  assert.equal(paid.body.shippingAddress.address, point.street);
   assert.equal(paid.body.email, owner.email, "PayPal payer email is not the local owner");
   const record = await Order.findById(paid.body._id);
   await record.validate();

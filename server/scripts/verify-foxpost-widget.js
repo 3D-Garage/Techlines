@@ -31,7 +31,7 @@ try {
       }
     });
     await page.addInitScript(() => {
-      localStorage.setItem("userInfo", JSON.stringify({ _id: "foxpost-live-test", name: "Widget Test", email: "widget-test@example.com", token: "test" }));
+      localStorage.setItem("userInfo", JSON.stringify({ _id: "foxpost-live-test", name: "Widget Test", email: "widget-test@example.com", token: "test", expiresAt: Date.now() + 900000 }));
       localStorage.setItem("cartItems", JSON.stringify([{ id: "507f1f77bcf86cd799439011", name: "Test product", price: 1000, qty: 1, image: "/favicon.png", stock: 1 }]));
     });
     await page.route("**/api/**", async (route) => {
@@ -40,7 +40,7 @@ try {
       await route.fulfill({ status: path === "/api/paypal/client-id" ? 503 : 200, contentType: "application/json", body: JSON.stringify(data) });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/checkout`);
-    await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
+    await page.getByText("FOXPOST csomagautomata", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Automata választása", exact: true }).click();
     const picker = page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]');
     await picker.getByPlaceholder("Átvevőhely keresése").filter({ visible: true }).first().waitFor({ state: "visible", timeout: 30000 });

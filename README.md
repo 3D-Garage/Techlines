@@ -7,7 +7,7 @@ A full-stack 3D-printing webshop built with React, Chakra UI, Redux Toolkit, Exp
 - product catalogue, product details and shopping cart
 - registration, login and editable customer profile
 - PayPal checkout with server-side order creation and capture
-- shipping address and standard/express/FOXPOST locker delivery select
+- Hungarian FOXPOST locker pickup for all new catalog orders
 - product reviews (one review per customer and product)
 - customer order history
 - protected admin console for users, products, reviews and orders

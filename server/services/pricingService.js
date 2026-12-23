@@ -1,12 +1,10 @@
 import HttpError from "./HttpError.js";
 import { validateInventory } from "./inventoryService.js";
 
-export const SUPPORTED_SHIPPING_METHODS = new Set(["standard", "express", "foxpost"]);
+export const SUPPORTED_SHIPPING_METHODS = new Set(["foxpost"]);
 
 const SHIPPING_FEE_BY_METHOD = {
-  standard: (subtotal) => (subtotal >= 10000 ? 0 : 1490),
   foxpost: (subtotal) => (subtotal >= 10000 ? 0 : 1490),
-  express: () => 3990,
 };
 
 // An anonymous cart without a destination is a domestic estimate.

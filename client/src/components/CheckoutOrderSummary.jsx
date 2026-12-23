@@ -53,7 +53,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
     cart.map((item) => ({ ...item, price: currentQuote?.items.find((quoted) => quoted.productId === item.id)?.unitPrice ?? item.price }));
 
   const buttonDisabled = Boolean(error) || Boolean(quoteChange && !quoteChange.accepted) || cart.length === 0 || !currentQuote?.total ||
-    (shippingMethod === "foxpost" ? !foxpostListReady || !foxpostLocker || !normalizeRecipientPhone(recipientPhone) : !shippingAddress);
+    shippingMethod !== "foxpost" || !foxpostListReady || !foxpostLocker || !normalizeRecipientPhone(recipientPhone);
 
   useEffect(() => {
     if (locked) return;
@@ -83,7 +83,7 @@ const CheckoutOrderSummary = ({ checkout, onPaymentError }) => {
           }),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data?.message || "Unable to calculate order quote");
+        if (!response.ok || data?.shippingMethod !== "foxpost") throw new Error(data?.message || "Unable to calculate order quote");
         if (isMounted) { setQuote(data); setQuoteKey(inputKey); }
       } catch (quoteError) {
         if (isMounted) {

@@ -9,7 +9,7 @@ test("completion removes only purchased quantities and retains other products in
   expect(result.subtotal).toBe(600);
   expect(JSON.parse(localStorage.getItem("cartItems"))).toEqual(result.cart);
   expect(JSON.parse(localStorage.getItem("subtotal"))).toBe(600);
-  expect(result.shippingMethod).toBe("express");
+  expect(result.shippingMethod).toBe("foxpost");
 });
 
 test("completion removes exhausted lines without producing negative quantities", () => {
@@ -18,7 +18,7 @@ test("completion removes exhausted lines without producing negative quantities",
   const result = cartReducer({ cart: [{ id: "a", qty: 1, price: 100 }], shippingMethod: "express", subtotal: 100 }, removePurchasedItems([{ product_id: "a", qty: 2 }]));
   expect(result.cart).toEqual([]);
   expect(result.subtotal).toBe(0);
-  expect(result.shippingMethod).toBe("standard");
+  expect(result.shippingMethod).toBe("foxpost");
   expect(localStorage.getItem("cartItems")).toBeNull();
   expect(localStorage.getItem("subtotal")).toBeNull();
 });

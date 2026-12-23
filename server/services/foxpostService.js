@@ -49,7 +49,7 @@ export function createFoxpostDirectory({ fetchList = (...args) => fetch(...args)
           cache = { lockers, expiresAt: now() + CACHE_TTL };
           return lockers;
         } catch (_error) {
-          throw fail("A FOXPOST automatalista nem érhető el. Próbáld újra, vagy válassz másik szállítási módot.", 503);
+          throw fail("A FOXPOST-lista nem érhető el.", 503);
         } finally { pending = null; }
       });
       return pending;

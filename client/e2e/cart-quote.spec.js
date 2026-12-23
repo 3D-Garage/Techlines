@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const item = { id: "507f1f77bcf86cd799439011", name: "Test product", image: "/favicon.png", price: 1000, stock: 12, qty: 1 };
 const quote = (subtotal, shippingPrice = 1490) => ({
-  subtotal, shippingMethod: "standard", shippingPrice, total: subtotal + shippingPrice, currency: "HUF",
+  subtotal, shippingMethod: "foxpost", shippingPrice, total: subtotal + shippingPrice, currency: "HUF",
 });
 const checkout = page => page.getByRole("button", { name: "Pénztár", exact: true });
 const retry = page => page.getByRole("button", { name: "Árajánlat újratöltése" });

@@ -8,7 +8,7 @@ This package does not establish production readiness for the entire application.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /api/paypal/create-order` | Authenticated. Body: `requestId`, `items: [{productId, qty}]`, `shippingMethod: standard/express`, `shippingAddress: {address, city, postalCode, country}`. Returns `{checkoutId, id, status}`; 202 if preparation is pending. |
+| `POST /api/paypal/create-order` | Authenticated. Body: `requestId`, `items: [{productId, qty}]`, `shippingMethod: "foxpost"`, `foxpostLockerId`, `recipientPhone`, `expectedTotal`. Returns `{checkoutId, id, status}`; 202 if preparation is pending. |
 | `POST /api/orders/confirm` | Authenticated owner. Body: `{checkoutId}`. Returns the paid order on 200, checkout status on 202, terminal failure/expiry on 409. A client PayPal order ID is never used. |
 | `GET /api/checkout/:id` | Owner only; foreign IDs return 404, including completed and archived-order retries. Returns status, frozen address/amount and completed order. |
 | `GET /api/checkout/admin/pending` | Admin only; lists CREATING, PROCESSING and REVIEW attempts. |
@@ -19,11 +19,11 @@ This package does not establish production readiness for the entire application.
 
 Countries are ISO two-letter codes (e.g. HU); Hungarian postal codes have four digits.
 The server aggregates duplicate items, reads names/images/prices from the catalog and
-stores integer HUF amounts, shipping cost and the validated webshop address. It validates
+stores integer HUF amounts, shipping cost and the verified locker address. It validates
 the complete future Order schema before provider creation and again before reservation.
 Client prices, payment statuses and provider IDs are ignored.
 
-The owner-scoped request key is bound to normalized items/shipping/address. A changed
+The owner-scoped request key is bound to normalized items, delivery method, locker ID and phone. A changed
 payload with the same key returns 409. Identical retries reuse the snapshot despite later
 price changes or archival. Quotes are valid for 30 minutes; an approved, started payment
 keeps its frozen amount. PayPal receives the address using SET_PROVIDED_ADDRESS and an

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -65,10 +66,10 @@ async function api(path, { user = owner, body, method = body ? "POST" : "GET" } 
   const response = await fetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", ...(user ? { Authorization: `Bearer ${tokenFor(user)}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: response.status, data: await response.json() };
 }
-const input = (extra = {}) => ({ requestId: "request-123", expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], shippingMethod: "standard", shippingAddress: address, ...extra });
+const input = (extra = {}) => ({ requestId: "request-123", expectedTotal: 2490, items: [{ productId: String(product._id), qty: 1 }], ...foxpostInput(), ...extra });
 async function create(extra = {}, user = owner) {
   const subtotal = (extra.items || input().items).reduce((sum, item) => sum + item.qty * product.price, 0);
-  const expectedTotal = subtotal + (extra.shippingMethod === "express" ? 3990 : subtotal >= 10000 ? 0 : 1490);
+  const expectedTotal = subtotal + (subtotal >= 10000 ? 0 : 1490);
   const result = await api("/api/paypal/create-order", { user, body: input({ expectedTotal, ...extra }) });
   assert.ok([200, 202].includes(result.status), JSON.stringify(result));
   return result.data;
@@ -188,29 +189,27 @@ test("a worker lease keeps READY cancellation retryable without discarding the p
   assert.equal((await cancel(attempt)).data.issue, "CHECKOUT_CANCELLED");
 });
 
-for (const shippingMethod of ["standard", "express", "foxpost"]) {
-  for (const price of [500, 1500]) test(`${shippingMethod}: changed price ${price} requires acceptance before any checkout or PayPal call`, async () => {
-    const original = input(shippingMethod === "foxpost" ? foxpostInput() : { shippingMethod });
-    original.expectedTotal = shippingMethod === "express" ? 4990 : 2490;
-    await Product.updateOne({ _id: product._id }, { $set: { price } });
-    const changed = await api("/api/paypal/create-order", { body: original });
-    assert.equal(changed.status, 409);
-    assert.equal(changed.data.code, "QUOTE_CHANGED");
-    assert.equal(changed.data.creationRejected, true);
-    assert.equal(changed.data.quote.total, price + (shippingMethod === "express" ? 3990 : 1490));
-    assert.equal(await CheckoutAttempt.countDocuments(), 0);
-    assert.equal(createCalls, 0);
-    const accepted = await create({ ...original, requestId: "accepted-request", expectedTotal: changed.data.quote.total });
-    assert.equal(accepted.total, changed.data.quote.total);
-    await Product.updateOne({ _id: product._id }, { $set: { price: 9000 } });
-    __setFoxpostDirectory({ getLockers: async () => { throw new Error("must not refresh"); } });
-    const retry = await api("/api/paypal/create-order", { body: { ...original, requestId: "accepted-request", expectedTotal: undefined } });
-    assert.equal(retry.status, 200);
-    assert.equal(retry.data.checkoutId, accepted.checkoutId);
-    assert.equal(retry.data.total, changed.data.quote.total);
-    assert.equal(createCalls, 1);
-  });
-}
+for (const price of [500, 1500]) test(`FOXPOST: changed price ${price} requires acceptance before any checkout or PayPal call`, async () => {
+  const original = input();
+  original.expectedTotal = 2490;
+  await Product.updateOne({ _id: product._id }, { $set: { price } });
+  const changed = await api("/api/paypal/create-order", { body: original });
+  assert.equal(changed.status, 409);
+  assert.equal(changed.data.code, "QUOTE_CHANGED");
+  assert.equal(changed.data.creationRejected, true);
+  assert.equal(changed.data.quote.total, price + 1490);
+  assert.equal(await CheckoutAttempt.countDocuments(), 0);
+  assert.equal(createCalls, 0);
+  const accepted = await create({ ...original, requestId: "accepted-request", expectedTotal: changed.data.quote.total });
+  assert.equal(accepted.total, changed.data.quote.total);
+  await Product.updateOne({ _id: product._id }, { $set: { price: 9000 } });
+  __setFoxpostDirectory({ getLockers: async () => { throw new Error("must not refresh"); } });
+  const retry = await api("/api/paypal/create-order", { body: { ...original, requestId: "accepted-request", expectedTotal: undefined } });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.checkoutId, accepted.checkoutId);
+  assert.equal(retry.data.total, changed.data.quote.total);
+  assert.equal(createCalls, 1);
+});
 
 test("another price change after acceptance requires a fresh acceptance", async () => {
   const first = await api("/api/paypal/create-order", { body: input({ expectedTotal: 2000 }) });
@@ -223,9 +222,9 @@ test("another price change after acceptance requires a fresh acceptance", async 
   assert.equal(createCalls, 0);
 });
 
-for (const shippingMethod of ["standard", "express", "foxpost"]) test(`${shippingMethod}: a definitive quote rejection prevents an earlier concurrent request from creating a payment`, async () => {
-  const original = input(shippingMethod === "foxpost" ? foxpostInput() : { shippingMethod });
-  original.expectedTotal = shippingMethod === "express" ? 4990 : 2490;
+test(`FOXPOST: a definitive quote rejection prevents an earlier concurrent request from creating a payment`, async () => {
+  const original = input();
+  original.expectedTotal = 2490;
   const validate = Order.prototype.validate;
   let resume, entered, pause = true;
   const gate = new Promise((resolve) => { resume = resolve; });
@@ -322,11 +321,9 @@ test("failed checkout persistence rolls back its request decision and permits a 
   assert.equal(createCalls, 1);
 });
 
-test("shipping address errors retain their field code on checkout retries", async () => {
+test("foreign address errors retain their field code on checkout retries", async () => {
   const invalidAddresses = [
-    [{ ...address, city: "" }, "INVALID_SHIPPING_ADDRESS"],
     [{ ...address, country: "ZZ" }, "INVALID_SHIPPING_COUNTRY"],
-    [{ ...address, postalCode: "111" }, "INVALID_SHIPPING_POSTAL_CODE"],
   ];
   for (const [shippingAddress, code] of invalidAddresses) {
     const requestId = `address-${code.toLowerCase()}`;
@@ -483,7 +480,7 @@ test("a directory with no eligible FOXPOST points rejects creation with 503 and 
   assert.equal((await Product.findById(product._id)).stock, 3);
 });
 
-test("directory endpoint filters points; outage rejects only new FOXPOST attempts while other methods and quotes work", async () => {
+test("directory endpoint filters points; outage blocks payment without re-enabling home delivery", async () => {
   __setFoxpostDirectory(foxpostDirectory([foxpostPoint, { ...foxpostPoint, place_id: 999, variant: "Packeta Z-Pont" }]));
   const list = await api("/api/shipping/foxpost/lockers", { user: null });
   assert.equal(list.status, 200); assert.equal(list.data.lockers.length, 1);
@@ -493,15 +490,30 @@ test("directory endpoint filters points; outage rejects only new FOXPOST attempt
   assert.equal(rejected.status, 503); assert.equal(rejected.data.creationRejected, true);
   assert.equal(createCalls, 0);
   assert.equal((await api("/api/checkout/quote", { body: { items: input().items, shippingMethod: "foxpost" } })).status, 200);
-  assert.equal((await create({ requestId: "standard-after-outage" })).status, "READY");
-  assert.equal((await create({ requestId: "express-request", shippingMethod: "express" })).status, "READY");
+  assert.equal(createCalls, 0);
+});
+
+for (const shippingMethod of ["standard", "express"]) test(`${shippingMethod} is unavailable for new quotes and payments`, async () => {
+  const body = input({ shippingMethod, shippingAddress: address });
+  for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
+    const result = await api(endpoint, { body });
+    assert.equal(result.status, 400);
+    assert.match(result.data.message, /Unsupported shipping method/);
+  }
+  assert.equal(await CheckoutAttempt.countDocuments(), 0);
+  assert.equal(createCalls, 0);
 });
 
 test("legacy active checkout without the new shipping fields resumes and confirms without migration", async () => {
   const attempt = await create();
   await CheckoutRequest.deleteMany({});
-  await CheckoutAttempt.collection.updateOne({ _id: new mongoose.Types.ObjectId(attempt.checkoutId) }, { $unset: { "snapshot.shippingMethod": "", "snapshot.recipientPhone": "", "snapshot.foxpostLocker": "" } });
-  const retry = await create({ expectedTotal: undefined });
+  const legacy = { items: input().items, shippingMethod: "standard", shippingAddress: address };
+  await CheckoutAttempt.collection.updateOne({ _id: new mongoose.Types.ObjectId(attempt.checkoutId) }, {
+    $unset: { "snapshot.shippingMethod": "", "snapshot.recipientPhone": "", "snapshot.foxpostLocker": "" },
+    $set: { "snapshot.shippingAddress": address, "quote.shippingMethod": "standard",
+      fingerprint: createHash("sha256").update(JSON.stringify(legacy)).digest("hex") },
+  });
+  const retry = await create({ ...legacy, expectedTotal: undefined });
   assert.equal(retry.checkoutId, attempt.checkoutId);
   assert.equal(retry.shippingMethod, "standard");
   assert.equal(createCalls, 1);
@@ -522,7 +534,7 @@ test("retired public endpoints cannot reserve stock or create a fulfillable orde
   assert.equal((await Product.findById(product._id)).stock, 3);
   assert.equal(captureCalls, 0);
 });
-test("real schema validates a paid order with server image and saved webshop address, independent of payer email", async () => {
+test("real schema validates a paid order with server image and verified locker address, independent of payer email", async () => {
   const attempt = await create({ total: 1, shippingPrice: 1, items: [{ productId: String(product._id), qty: 1, price: 1 }] });
   assert.equal((await confirm(attempt)).status, 202);
   assert.equal((await Product.findById(product._id)).stock, 3);
@@ -531,11 +543,11 @@ test("real schema validates a paid order with server image and saved webshop add
   assert.equal(result.status, 200);
   assert.equal(result.data.totalPrice, 2490);
   assert.equal(result.data.orderItems[0].image, "/server.png");
-  assert.equal(result.data.shippingAddress.address, address.address);
+  assert.equal(result.data.shippingAddress.address, foxpostPoint.street);
   const saved = await api(`/api/checkout/${attempt.checkoutId}`);
   assert.equal(saved.data.quote.items[0].image, "/server.png");
   assert.equal(saved.data.quote.items[0].unitPrice, 1000);
-  assert.equal(saved.data.quote.shippingMethod, "standard");
+  assert.equal(saved.data.quote.shippingMethod, "foxpost");
   await (await Order.findById(result.data._id)).validate();
   assert.equal((await Product.findById(product._id)).stock, 2);
   assert.equal((await api(`/api/orders/${result.data._id}`, { user: admin, method: "PUT", body: {} })).status, 200);
@@ -1030,23 +1042,22 @@ test("a fresh process reclaims an expired delivery lease and submits real SMTP D
 });
 
 test("domestic delivery boundaries and unsupported destinations before PayPal", async () => {
-  for (const shippingMethod of ["standard", "express", "foxpost"]) {
-    for (const price of [9999, 10000, 10001]) {
-      await Product.updateOne({ _id: product._id }, { $set: { price } });
-      const { status, data } = await api("/api/checkout/quote", { body: input({ shippingMethod }) });
-      const fee = shippingMethod === "express" ? 3990 : price < 10000 ? 1490 : 0;
-      assert.equal(status, 200);
-      assert.equal(data.shippingPrice, fee);
-      assert.equal(data.total, price + fee);
-    }
-    const destinations = [{ shippingAddress: { ...address, country: "AT" } }, { country: "AT" }, { shippingCountry: "AT" }];
-    for (const [index, destination] of destinations.entries()) {
-      const body = input({ shippingMethod, requestId: `foreign-${shippingMethod}-${index}`, ...destination });
-      for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
-        const rejected = await api(endpoint, { body });
-        assert.equal(rejected.status, 400);
-        assert.equal(rejected.data.code, "INVALID_SHIPPING_COUNTRY");
-      }
+  const shippingMethod = "foxpost";
+  for (const price of [9999, 10000, 10001]) {
+    await Product.updateOne({ _id: product._id }, { $set: { price } });
+    const { status, data } = await api("/api/checkout/quote", { body: input({ shippingMethod }) });
+    const fee = price < 10000 ? 1490 : 0;
+    assert.equal(status, 200);
+    assert.equal(data.shippingPrice, fee);
+    assert.equal(data.total, price + fee);
+  }
+  const destinations = [{ shippingAddress: { ...address, country: "AT" } }, { country: "AT" }, { shippingCountry: "AT" }];
+  for (const [index, destination] of destinations.entries()) {
+    const body = input({ shippingMethod, requestId: `foreign-${shippingMethod}-${index}`, ...destination });
+    for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
+      const rejected = await api(endpoint, { body });
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.data.code, "INVALID_SHIPPING_COUNTRY");
     }
   }
   assert.equal(createCalls, 0);
