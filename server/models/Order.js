@@ -57,6 +57,15 @@ const orderSchema = new mongoose.Schema(
       index: true,
     },
     checkoutId: { type: mongoose.Schema.Types.ObjectId, unique: true, sparse: true },
+    // One embedded outbox entry per paid order. Legacy orders have no entry.
+    confirmation: {
+      type: new mongoose.Schema({
+        state: { type: String, enum: ["queued", "sending", "sent", "failed", "disabled"], required: true },
+        language: String, mode: String, termsUrl: String, termsVersion: String,
+        attempts: { type: Number, default: 0 }, nextAt: Date, lease: String, sentAt: Date,
+      }, { _id: false }),
+      select: false,
+    },
     archivedAt: { type: Date },
     paymentStatus: {
       type: String,
@@ -73,6 +82,8 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true, autoIndex: false },
 );
+
+orderSchema.index({ "confirmation.state": 1, "confirmation.nextAt": 1 }, { sparse: true });
 
 const Order = mongoose.model("Order", orderSchema);
 export default Order;

@@ -1,3 +1,4 @@
+import { receiptSettings } from "../services/orderConfirmation.js";
 import HttpError from "../services/HttpError.js";
 import express from "express";
 import asyncHandler from "express-async-handler";
@@ -21,8 +22,14 @@ export const confirmOrder = asyncHandler(async (req, res) => {
 export const getOrders = asyncHandler(async (req, res) => {
   const archived = req.query.archived === "true";
   const orders = await Order.find({ archivedAt: { $exists: archived } })
-    .sort(archived ? { archivedAt: -1 } : { createdAt: -1 });
-  res.json(orders);
+    .sort(archived ? { archivedAt: -1 } : { createdAt: -1 }).select("+confirmation").lean();
+  res.json(orders.map(({ confirmation, ...order }) => ({
+    ...order,
+    ...(confirmation && { confirmation: {
+      state: confirmation.state, attempts: confirmation.attempts, sentAt: confirmation.sentAt,
+      nextAt: confirmation.state === "queued" ? confirmation.nextAt : undefined,
+    } }),
+  })));
 });
 export const getOrder = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) { throw new HttpError("Order not found.", 404); }
@@ -65,6 +72,18 @@ export const setDelivered = asyncHandler(async (req, res) => {
   order.deliveredAt = new Date();
   res.json(await order.save());
 });
+export const retryConfirmation = asyncHandler(async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) throw new HttpError("Order not found.", 404);
+  const mode = receiptSettings().mode;
+  if (mode === "disabled") throw new HttpError("Confirmation service unavailable.", 503);
+  const result = await Order.updateOne({
+    _id: req.params.id, paymentStatus: "COMPLETED", paidAt: { $ne: null }, paypalCaptureId: { $ne: null },
+    "confirmation.mode": mode, "confirmation.state": "failed",
+  }, { $set: { "confirmation.state": "queued", "confirmation.nextAt": new Date(), "confirmation.attempts": 0 } });
+  if (!result.matchedCount) throw new HttpError("Only failed confirmations can be retried.", 409);
+  res.status(202).json({ state: "queued" });
+});
+orderRoutes.post("/:id/confirmation/retry", protectRoute, admin, retryConfirmation);
 orderRoutes.route("/").post(createOrder).get(protectRoute, admin, getOrders);
 orderRoutes.post("/confirm", protectRoute, confirmOrder);
 orderRoutes.post("/:id/restore", protectRoute, admin, restoreOrder);
