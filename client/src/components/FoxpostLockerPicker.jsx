@@ -19,7 +19,7 @@ export default function FoxpostLockerPicker({ isOpen, onClose, lockers, onSelect
     if (!isOpen) return;
     setLoaded(false);
     setError("");
-    loadTimer.current = setTimeout(() => setError("A FOXPOST választó nem töltődött be. Próbáld újra, vagy válassz másik szállítási módot."), 20000);
+    loadTimer.current = setTimeout(() => setError("theFoxpostPickerDidNotLoadTry"), 20000);
     const receive = (event) => {
       if (event.origin !== FOXPOST_WIDGET_ORIGIN || event.source !== frame.current?.contentWindow) return;
       try {

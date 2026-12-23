@@ -6,7 +6,7 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
 function validQuote(data) {
-  return data?.currency === "HUF" && data.shippingMethod === "standard"
+  return data?.currency === "HUF" && data.shippingMethod === "foxpost"
     && [data.subtotal, data.shippingPrice, data.total].every(value => Number.isSafeInteger(value) && value >= 0)
     && data.total > 0 && data.total === data.subtotal + data.shippingPrice;
 }
@@ -32,7 +32,7 @@ const CartOrderSummary = () => {
           signal: controller.signal,
           body: JSON.stringify({
             items: cart.map(item => ({ productId: item.id, qty: item.qty })),
-            shippingMethod: "standard",
+            shippingMethod: "foxpost",
           }),
         });
         const data = response.ok ? await response.json() : null;
@@ -63,7 +63,7 @@ const CartOrderSummary = () => {
           </Flex>
           <Flex justify={"space-between"}>
             <Text fontWeight={"medium"} color={muted}>
-              {ui.shipping}
+              {ui.foxpostParcelLocker}
             </Text>
             <Text fontWeight={"medium"}>
               {quote.shippingPrice === 0 ? (

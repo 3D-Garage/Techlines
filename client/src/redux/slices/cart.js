@@ -11,7 +11,7 @@ export const initialState = {
   loading: false,
   error: null,
   cart: JSON.parse(localStorage.getItem("cartItems")) ?? [],
-  shippingMethod: "standard",
+  shippingMethod: "foxpost",
   subtotal: localStorage.getItem("cartItems")
     ? calcSubtotal(JSON.parse(localStorage.getItem("cartItems")))
     : 0,
@@ -53,16 +53,17 @@ export const cartSlice = createSlice({
       state.error = null;
     },
     setShippingMethod: (state, { payload }) => {
-      if (["standard", "express", "foxpost"].includes(payload)) state.shippingMethod = payload;
+      if (payload === "foxpost") state.shippingMethod = payload;
     },
     clearCart: (state) => {
       state.cart = [];
       state.subtotal = 0;
-      state.shippingMethod = "standard";
+      state.shippingMethod = "foxpost";
       localStorage.removeItem("cartItems");
       localStorage.removeItem("subtotal");
     },
     removePurchasedItems: (state, { payload }) => {
+      state.shippingMethod = "foxpost";
       const purchased = new Map();
       for (const item of payload) {
         const id = String(item.product_id);
@@ -73,15 +74,15 @@ export const cartSlice = createSlice({
       state.subtotal = calcSubtotal(state.cart);
       if (state.cart.length) updateLocalStorage(state.cart);
       else {
-        state.shippingMethod = "standard";
+        state.shippingMethod = "foxpost";
         localStorage.removeItem("cartItems");
         localStorage.removeItem("subtotal");
       }
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(userLogout, (state) => { state.shippingMethod = "standard"; });
-    builder.addCase(userLogin, (state) => { state.shippingMethod = "standard"; });
+    builder.addCase(userLogout, (state) => { state.shippingMethod = "foxpost"; });
+    builder.addCase(userLogin, (state) => { state.shippingMethod = "foxpost"; });
   },
 });
 

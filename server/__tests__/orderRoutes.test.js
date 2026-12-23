@@ -26,12 +26,13 @@ test("legacy unpaid orders cannot be delivered", async () => {
     });
   } finally { Order.findById = find; }
 });
-test("checkout validates country, postal code, quantities and request key", () => {
+test("retired methods are restricted to saved payments with valid addresses", () => {
   const body = { requestId: "request123", items: [{ productId: "507f1f77bcf86cd799439011", qty: 1 }], shippingMethod: "standard", shippingAddress: { address: "Main 1", city: "Budapest", postalCode: "1111", country: "hu" } };
-  assert.equal(normalizeCheckoutInput(body).shippingAddress.country, "HU");
-  assert.throws(() => normalizeCheckoutInput({ ...body, requestId: {} }));
-  assert.throws(() => normalizeCheckoutInput({ ...body, shippingAddress: { ...body.shippingAddress, country: "ZZ" } }));
-  assert.throws(() => normalizeCheckoutInput({ ...body, shippingAddress: { ...body.shippingAddress, postalCode: "bad" } }));
+  assert.throws(() => normalizeCheckoutInput(body), /Unsupported shipping method/);
+  assert.equal(normalizeCheckoutInput(body, "standard").shippingAddress.country, "HU");
+  assert.throws(() => normalizeCheckoutInput({ ...body, requestId: {} }, "standard"));
+  assert.throws(() => normalizeCheckoutInput({ ...body, shippingAddress: { ...body.shippingAddress, country: "ZZ" } }, "standard"));
+  assert.throws(() => normalizeCheckoutInput({ ...body, shippingAddress: { ...body.shippingAddress, postalCode: "bad" } }, "standard"));
 });
 test("missing capture fields have no successful currency or status defaults", () => {
   const capture = normalizePayPalCapture({ id: "order", status: "COMPLETED", amount: { value: "1000" } });

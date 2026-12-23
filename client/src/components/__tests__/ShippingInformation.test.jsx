@@ -2,7 +2,7 @@ import "@testing-library/jest-dom";
 import { ChakraProvider } from "@chakra-ui/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider, useSelector } from "react-redux";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import ShippingInformation from "../ShippingInformation";
 import userReducer, { userLogin, userLogout } from "../../redux/slices/user";
 import orderReducer from "../../redux/slices/order";
@@ -37,14 +37,12 @@ test("logout and login isolate shipping details while preserving each account's 
   act(() => { store.dispatch(userLogout()); });
   expect(store.getState().order).toMatchObject({ shippingAddress: null, recipientPhone: "", foxpostLocker: null, foxpostListReady: false });
   act(() => { store.dispatch(userLogin(accountB)); });
-  expect(screen.getByLabelText(/Utca és házszám/)).toHaveValue("");
-  expect(screen.getByRole("radio", { name: /Normál: 1 490/ })).toBeChecked();
-  await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /FOXPOST csomagautomata/ })); });
+  expect(screen.queryByLabelText(/Utca és házszám/)).not.toBeInTheDocument();
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(screen.getByLabelText(/Magyar mobiltelefonszám/)).toHaveValue("");
   expect(screen.queryByText(locker.name)).not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountB._id)))).toMatchObject({ recipientPhone: "", foxpostLocker: null });
-  expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountA._id)))).toEqual(draftA);
+  expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountA._id)))).toEqual({ ...draftA, shippingAddress: undefined });
 
   act(() => { store.dispatch(userLogout()); store.dispatch(userLogin(accountA)); });
   await waitFor(() => expect(store.getState().order.foxpostListReady).toBe(true));
@@ -64,4 +62,18 @@ test("an account's empty draft never falls back to another account's Redux detai
   expect(screen.getByLabelText(/Magyar mobiltelefonszám/)).toHaveValue("");
   expect(screen.queryByText(locker.name)).not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountB._id)))).toMatchObject({ recipientPhone: "", foxpostLocker: null });
+});
+
+test.each(["standard", "express", "retired"])("replaces a saved %s draft with locker pickup only", async (shippingMethod) => {
+  localStorage.setItem(shippingDraftKey(accountA._id), JSON.stringify({ shippingAddress: draftA.shippingAddress, shippingMethod }));
+  const store = configureStore({ reducer: { user: userReducer, order: orderReducer, cart: cartReducer } });
+  store.dispatch(userLogin(accountA));
+  render(<Provider store={store}><ChakraProvider><Harness /></ChakraProvider></Provider>);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Automata választása" })).toBeEnabled());
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/Utca és házszám/)).not.toBeInTheDocument();
+  expect(store.getState().cart.shippingMethod).toBe("foxpost");
+  expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountA._id)))).toEqual({
+    shippingMethod: "foxpost", recipientPhone: "", foxpostLocker: null,
+  });
 });
