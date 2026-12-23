@@ -198,7 +198,6 @@ test("FOXPOST switches modes, rejects partner and forged messages, swaps lockers
   await page.getByRole("button", { name: "Másik automata választása" }).click();
   await frame.getByRole("button", { name: "Select Z-BOX" }).press("Enter");
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
-  await fillBilling(page);
   await page.getByText("Normál: 1 490 Ft", { exact: true }).click();
   await expect(page.locator('input[name="address"]')).toHaveValue(address.address);
   await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
@@ -207,7 +206,6 @@ test("FOXPOST switches modes, rejects partner and forged messages, swaps lockers
   await expect(page.getByLabel(/Magyar mobiltelefonszám/)).toHaveValue("06 30 123 4567");
   await fillBilling(page);
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
-  await fillBilling(page);
   await expect(pay).toBeEnabled();
 });
 
@@ -346,7 +344,7 @@ for (const shippingMethod of ["standard", "express", "foxpost"]) {
     if (shippingMethod === "foxpost") {
       await page.getByText("FOXPOST csomagautomata", { exact: true }).click();
       await page.getByLabel(/Magyar mobiltelefonszám/).fill("06 51 123 4567");
-  await fillBilling(page);
+      await fillBilling(page);
       await page.getByRole("button", { name: "Automata választása", exact: true }).click();
       await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select A-BOX" }).press("Enter");
     } else {
@@ -487,7 +485,6 @@ test("PayPal cancellation unlocks FOXPOST, allows another locker and replaces pr
   await page.getByRole("button", { name: "Másik automata választása" }).click();
   await page.frameLocator('iframe[title="FOXPOST térképes és listás automataválasztó"]').getByRole("button", { name: "Select Z-BOX" }).press("Enter");
   await expect(page.getByText(secondLocker.name, { exact: true })).toBeVisible();
-  await fillBilling(page);
   // Follow the reported journey using the actual cart and product controls.
   await page.goto("/cart");
   await page.getByRole("button", { name: "Tétel eltávolítása", exact: true }).click();

@@ -15,9 +15,6 @@ const AuthenticatedCheckout = ({ userInfo }) => {
   const { messages: { ui } } = useLocale();
   const dispatch = useDispatch();
   const method = useSelector(state => state.cart.shippingMethod);
-  const [same, setSame] = useState(true);
-  const [billing, setBilling] = useState({ name: userInfo.name, address: "", city: "", postalCode: "", country: "HU" });
-  const separate = method === "foxpost" || !same;
   const navigate = useNavigate();
   const toast = useToast();
   const onPaymentSuccess = (order) => {
@@ -27,6 +24,10 @@ const AuthenticatedCheckout = ({ userInfo }) => {
   };
   const onPaymentError = (error) => toast({ description: localizeCheckoutError(error, ui), status: "error", isClosable: true });
   const checkout = useCheckout({ userId: userInfo._id, token: userInfo.token, onSuccess: onPaymentSuccess, onError: onPaymentError });
+  const priorBilling = checkout.quoteChange?.input?.billingAddress;
+  const [same, setSame] = useState(!priorBilling);
+  const [billing, setBilling] = useState(priorBilling || { name: userInfo.name, address: "", city: "", postalCode: "", country: "HU" });
+  const separate = method === "foxpost" || !same;
   const lockedCheckout = checkout.active && !["FAILED", "EXPIRED"].includes(checkout.active.status) ? checkout.active : null;
 
   return (

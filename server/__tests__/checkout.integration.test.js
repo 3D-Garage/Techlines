@@ -425,6 +425,29 @@ test("FOXPOST uses the official locker address in PayPal, snapshot and order des
   assert.equal(captureCalls, 1);
 });
 
+for (const locker of [false, true]) test("invoice links survive payment retries, locker=" + locker, async () => {
+  const billingAddress = { ...address, name: "Buyer", address: "Invoice street 2" };
+  const checkout = await create({ ...(locker ? foxpostInput() : {}), billingAddress });
+  approve(checkout);
+  const paid = (await confirm(checkout)).data;
+  assert.deepEqual(paid.billingAddress, billingAddress);
+  assert.notEqual(paid.shippingAddress.address, billingAddress.address);
+  const url = "/api/orders/" + paid._id + "/invoice";
+  const body = { number: "INV-001" };
+  assert.equal((await api(url, { body })).status, 403);
+  for (const response of await Promise.all([1, 2].map(() => api(url, { user: admin, body })))) assert.equal(response.status, 200);
+  assert.equal((await api(url, { user: admin, body: { number: "INV-002" } })).status, 409);
+  await confirm(checkout);
+  assert.equal((await api("/api/orders", { user: admin })).data[0].invoiceNumber, body.number);
+  assert.equal(await Order.countDocuments(), 1);
+});
+
+test("locker checkout never substitutes a locker as a billing address", async () => {
+  const body = input(foxpostInput({ billingAddress: undefined }));
+  assert.equal((await api("/api/paypal/create-order", { body })).status, 400);
+  assert.equal(createCalls, 0);
+});
+
 test("identical FOXPOST retries normalize phone, preserve the snapshot and survive list changes or outages", async () => {
   const attempt = await create(foxpostInput());
   __setFoxpostDirectory({ getLockers: async () => { throw Object.assign(new Error("offline"), { statusCode: 503 }); } });
@@ -1027,27 +1050,4 @@ test("a fresh process reclaims an expired delivery lease and submits real SMTP D
   assert.ok(!inbox[0].includes(owner.email));
   assert.equal((await Order.findById(id).select("+confirmation")).confirmation.state, "sent");
   assert.equal(captureCalls, 1);
-});
-
-for (const locker of [false, true]) test("invoice links survive payment retries, locker=" + locker, async () => {
-  const billingAddress = { ...address, name: "Buyer", address: "Invoice street 2" };
-  const checkout = await create({ ...(locker ? foxpostInput() : {}), billingAddress });
-  approve(checkout);
-  const paid = (await confirm(checkout)).data;
-  assert.deepEqual(paid.billingAddress, billingAddress);
-  assert.notEqual(paid.shippingAddress.address, billingAddress.address);
-  const url = "/api/orders/" + paid._id + "/invoice";
-  const body = { number: "INV-001" };
-  assert.equal((await api(url, { body })).status, 403);
-  for (const response of await Promise.all([1, 2].map(() => api(url, { user: admin, body })))) assert.equal(response.status, 200);
-  assert.equal((await api(url, { user: admin, body: { number: "INV-002" } })).status, 409);
-  await confirm(checkout);
-  assert.equal((await api("/api/orders", { user: admin })).data[0].invoiceNumber, body.number);
-  assert.equal(await Order.countDocuments(), 1);
-});
-
-test("locker checkout never substitutes a locker as a billing address", async () => {
-  const body = input(foxpostInput({ billingAddress: undefined }));
-  assert.equal((await api("/api/paypal/create-order", { body })).status, 400);
-  assert.equal(createCalls, 0);
 });
