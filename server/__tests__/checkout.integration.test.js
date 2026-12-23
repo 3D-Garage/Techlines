@@ -403,6 +403,32 @@ beforeEach(async () => {
   __setFoxpostDirectory(foxpostDirectory());
 });
 
+test("manual disputes, partial and full refunds gate delivery and returns replay once", async () => {
+  const attempt = await create();
+  approve(attempt);
+  const paid = (await confirm(attempt)).data;
+  const url = "/api/orders/" + paid._id;
+  const post = (action, reference, extra) => api(url + "/aftercare", { user: admin, body: { action, reference, ...extra } });
+  const deliver = () => api(url, { user: admin, method: "PUT", body: {} });
+  assert.equal((await api(url + "/aftercare", { body: { action: "refund" } })).status, 403);
+  assert.equal((await post("refund", "RF-1", { amount: 490 })).status, 200);
+  assert.equal((await post("refund", "RF-1", { amount: 490 })).status, 200);
+  assert.equal((await Order.findById(paid._id)).refunded, 490);
+  assert.equal((await post("dispute", "DIS-1")).status, 200);
+  assert.equal((await deliver()).status, 409);
+  assert.equal((await post("release", "OK-1")).status, 200);
+  assert.equal((await post("refund", "RF-2", { amount: 2001 })).status, 409);
+  assert.equal((await post("refund", "RF-2", { amount: 2000 })).status, 200);
+  assert.equal((await deliver()).status, 409);
+  assert.equal((await Product.findById(product._id)).stock, 2);
+  const item = { product: String(product._id), qty: 1 };
+  const repeats = await Promise.all([1, 2].map(() => post("restock", "RET-1", item)));
+  assert.deepEqual(repeats.map(r => r.status), [200, 200]);
+  assert.equal((await post("discard", "RET-2", item)).status, 409);
+  assert.equal((await Product.findById(product._id)).stock, 3);
+  assert.equal((await Order.findById(paid._id).select("+aftercare")).aftercare.length, 5);
+});
+
 test("FOXPOST uses the official locker address in PayPal, snapshot and order despite client address manipulation", async () => {
   const attempt = await create(foxpostInput({ shippingAddress: address, foxpostLocker: { name: "Fake", operator_id: "fake", address: "Fake" } }));
   const officialAddress = { address: foxpostPoint.street, city: "Budapest", postalCode: "1111", country: "HU" };

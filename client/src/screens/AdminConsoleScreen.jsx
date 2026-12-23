@@ -1,3 +1,4 @@
+import Aftercare from "../components/Aftercare";
 import { useLocale } from "../i18n/LocaleProvider";
 import { localizeUiError, formatUi, paymentStatusLabel } from "../i18n/ui";
 import {
@@ -18,6 +19,7 @@ import {
 } from "../redux/actions/adminActions";
 
 const emptyProduct = { name: "", image: "", brand: "", category: "", description: "", price: "", stock: "", productIsNew: false };
+
 
 const receiptLabels = {
   queued: "receiptQueued", sending: "receiptSending", sent: "receiptSent", failed: "receiptFailed", disabled: "receiptDisabled",
@@ -158,7 +160,9 @@ const AdminConsoleScreen = () => {
                 <Td>{order.username}<br /><Text fontSize="xs">{order.email}</Text></Td>
                 <Td><OrderShippingDetails order={order} admin /></Td>
                 <Td>{order.orderItems.map((item) => <Text key={item._id}>{item.qty} × {item.name}</Text>)}</Td><Td isNumeric>{Number(order.totalPrice).toLocaleString("hu-HU")} Ft</Td>
-                <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge></Td>
+                <Td><Badge colorScheme={order.isDelivered ? "green" : "purple"}>{order.isDelivered ? ui.delivered : ui.processing}</Badge>
+                  {order.paymentStatus === "COMPLETED" && <Aftercare order={order} archived={showArchive} />}
+                </Td>
                 <Td>
                   {order.confirmation ? (
                     <Box>
@@ -184,7 +188,7 @@ const AdminConsoleScreen = () => {
                   ) : (
                     <>
                       {!order.isDelivered && <Button size="xs" colorScheme="purple" mr="2"
-                        isDisabled={loading || order.paymentStatus !== "COMPLETED" || !order.checkoutId}
+                        isDisabled={loading || order.paymentStatus !== "COMPLETED" || !order.checkoutId || order.disputed || order.fullyRefunded || order.manualHold || order.returnHold}
                         onClick={() => run(setDelivered(order._id), ui.orderMarkedDelivered)}>{ui.delivered}</Button>}
                       <Button size="xs" variant="outline" isDisabled={loading || !canArchive(order)}
                         onClick={() => askAndRun(ui.archiveThisOrder, deleteOrder(order._id), ui.orderArchived)}>{ui.archive}</Button>

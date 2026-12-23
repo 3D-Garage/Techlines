@@ -66,6 +66,18 @@ const orderSchema = new mongoose.Schema(
       }, { _id: false }),
       select: false,
     },
+    refunded: Number,
+    fullyRefunded: Boolean,
+    disputed: Boolean,
+    manualHold: Boolean,
+    returnHold: Boolean,
+    aftercare: {
+      type: [new mongoose.Schema({
+        key: String, action: String, actor: mongoose.Schema.Types.ObjectId, at: Date,
+        product: String, qty: Number, amount: Number,
+      }, { _id: false })],
+      default: undefined, select: false,
+    },
     archivedAt: { type: Date },
     paymentStatus: {
       type: String,
