@@ -1,3 +1,4 @@
+import { testSession, testToken } from "./fixtures/session.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -29,7 +30,7 @@ async function startApp(t, options) {
 }
 
 function tokenFor(id, options = { expiresIn: "1h" }) {
-  return jwt.sign({ id }, process.env.TOKEN_SECRET, options);
+  return testToken(id, options);
 }
 
 function authUser(id = USER_ID, overrides = {}) {
@@ -38,6 +39,7 @@ function authUser(id = USER_ID, overrides = {}) {
     name: "Authenticated User",
     email: "user@example.com",
     isAdmin: false,
+    sessions: [testSession(overrides.isAdmin === true)],
     ...overrides,
   };
 }
@@ -194,6 +196,7 @@ test("should reject order-history IDOR across users", async (t) => {
 
 test("successful login returns a verifiable JWT and required login fields are validated", async (t) => {
   const originalFindOne = User.findOne;
+  t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
   const fakeUser = {
     _id: USER_ID,
     name: "Login User",
@@ -413,6 +416,7 @@ test("register and profile reject invalid shapes before lookup or persistence", 
 });
 
 test("a concurrent duplicate registration uses the same safe error as a known email", async (t) => {
+  t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
   const duplicateError = Object.assign(new Error("E11000 db.users email private@example.com"), { code: 11000 });
   const user = authUser(USER_ID);
   let known = false;

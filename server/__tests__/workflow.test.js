@@ -102,7 +102,8 @@ const buildPaypalService = () => ({
   }),
 });
 
-test("user registration, login and profile update create a valid JWT flow while admin checks block forbidden changes", async () => {
+test("user registration, login and profile update create a valid JWT flow while admin checks block forbidden changes", async (t) => {
+  t.mock.method(User, "updateOne", async () => ({ matchedCount: 1 }));
   const seededUser = {
     _id: "u-1",
     name: "Alice",
@@ -166,14 +167,16 @@ test("user registration, login and profile update create a valid JWT flow while 
   await updateUserProfile(
     {
       params: { id: "u-1" },
-      body: { name: "Alice Updated", password: "newSecret123" },
+      body: { name: "Alice Updated", password: "newSecret123", currentPassword: "secret123" },
+      session: { sid: "fixture-session" },
       user: { _id: "u-1", email: "alice@example.com", isAdmin: false },
     },
     updateRes,
     null,
   );
   assert.equal(updateRes.statusCode, 200);
-  assert.equal(updateRes.payload.name, "Alice Updated");
+  assert.equal(updatedUser.name, "Alice Updated");
+  assert.deepEqual(updateRes.payload, { signedOut: true });
 
   assert.throws(
     () => admin({ user: { _id: "u-3", isAdmin: false } }, makeRes(), () => {}),

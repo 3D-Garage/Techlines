@@ -6,6 +6,9 @@ import reportWebVitals from "./reportWebVitals";
 import store from "./redux/store";
 import { Provider } from "react-redux";
 
+import { installSessionLifecycle } from "./sessionLifecycle";
+
+installSessionLifecycle(store);
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <Provider store={store}>

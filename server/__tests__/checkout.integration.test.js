@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import express from "express";
 import { createApp } from "../app.js";
-import jwt from "jsonwebtoken";
+import { testSession, testToken } from "./fixtures/session.js";
 import { MongoMemoryReplSet, MongoMemoryServer } from "mongodb-memory-server";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -60,7 +60,7 @@ const fakePayPal = {
     return clone(order);
   },
 };
-const tokenFor = (user) => jwt.sign({ id: user._id }, process.env.TOKEN_SECRET);
+const tokenFor = (user) => testToken(user._id);
 async function api(path, { user = owner, body, method = body ? "POST" : "GET" } = {}) {
   const response = await fetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", ...(user ? { Authorization: `Bearer ${tokenFor(user)}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return { status: response.status, data: await response.json() };
@@ -369,9 +369,9 @@ before(async () => {
   await User.createCollection();
   await initializeCheckout();
   [owner, other, admin] = await User.create([
-    { name: "Owner", email: "owner@example.com", password: "password123" },
-    { name: "Other", email: "other@example.com", password: "password123" },
-    { name: "Admin", email: "admin@example.com", password: "password123", isAdmin: true },
+    { name: "Owner", email: "owner@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Other", email: "other@example.com", password: "password123", sessions: [testSession(false)] },
+    { name: "Admin", email: "admin@example.com", password: "password123", isAdmin: true, sessions: [testSession(true)] },
   ]);
   const app = express();
   app.use(express.json());
@@ -1033,14 +1033,22 @@ test("domestic delivery boundaries and unsupported destinations before PayPal", 
   for (const shippingMethod of ["standard", "express", "foxpost"]) {
     for (const price of [9999, 10000, 10001]) {
       await Product.updateOne({ _id: product._id }, { $set: { price } });
-      const { data } = await api("/api/checkout/quote", { body: input({ shippingMethod }) });
+      const { status, data } = await api("/api/checkout/quote", { body: input({ shippingMethod }) });
       const fee = shippingMethod === "express" ? 3990 : price < 10000 ? 1490 : 0;
+      assert.equal(status, 200);
+      assert.equal(data.shippingPrice, fee);
       assert.equal(data.total, price + fee);
     }
-    const body = input({ shippingMethod, requestId: "foreign-" + shippingMethod, shippingAddress: { ...address, country: "AT" } });
-    for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
-      assert.equal((await api(endpoint, { body })).status, 400);
+    const destinations = [{ shippingAddress: { ...address, country: "AT" } }, { country: "AT" }, { shippingCountry: "AT" }];
+    for (const [index, destination] of destinations.entries()) {
+      const body = input({ shippingMethod, requestId: `foreign-${shippingMethod}-${index}`, ...destination });
+      for (const endpoint of ["/api/checkout/quote", "/api/paypal/create-order"]) {
+        const rejected = await api(endpoint, { body });
+        assert.equal(rejected.status, 400);
+        assert.equal(rejected.data.code, "INVALID_SHIPPING_COUNTRY");
+      }
     }
   }
   assert.equal(createCalls, 0);
+  assert.equal(await CheckoutAttempt.countDocuments(), 0);
 });

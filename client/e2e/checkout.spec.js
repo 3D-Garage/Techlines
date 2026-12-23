@@ -36,7 +36,7 @@ async function setup(page, { active = null, completed = false, unavailable = fal
   await page.addInitScript(({ userId, key, active }) => {
     if (sessionStorage.getItem("checkout-test-initialized")) return;
     sessionStorage.setItem("checkout-test-initialized", "true");
-    localStorage.setItem("userInfo", JSON.stringify({ _id: userId, name: "Test Customer", email: "customer@example.com", token: "test-token" }));
+    localStorage.setItem("userInfo", JSON.stringify({ _id: userId, name: "Test Customer", email: "customer@example.com", token: "test-token", expiresAt: Date.now() + 900000 }));
     localStorage.setItem("cartItems", JSON.stringify([{ id: "507f1f77bcf86cd799439011", name: "Test product", price: 1000, qty: 1, image: "/favicon.png", stock: 3 }]));
     if (active) localStorage.setItem(key, JSON.stringify(active));
   }, { userId, key, active });

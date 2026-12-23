@@ -68,7 +68,7 @@ const NavLink = ({ path, children }) => (
 );
 
 const Navbar = () => {
-  const { messages: { nav } } = useLocale();
+  const { messages: { nav, ui } } = useLocale();
   const { isOpen, onClose, onOpen } = useDisclosure();
   const { colorMode, toggleColorMode } = useColorMode();
   const [isHovering, setIsHovering] = useState(false);
@@ -77,9 +77,9 @@ const Navbar = () => {
   const dispatch = useDispatch();
   const toast = useToast();
 
-  const logoutHandler = () => {
-    dispatch(logout());
-    toast({ description: nav.loggedOut, status: "success", isClosable: true });
+  const logoutHandler = async () => {
+    const ok = await dispatch(logout());
+    toast({ description: ok ? nav.loggedOut : ui.logoutFailed, status: ok ? "success" : "error", isClosable: true });
   };
 
   return (

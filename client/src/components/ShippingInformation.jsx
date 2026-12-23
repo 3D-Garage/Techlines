@@ -15,7 +15,14 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
   const user = useSelector((state) => state.user.userInfo);
   const selectedMethod = useSelector((state) => state.cart.shippingMethod);
   const [draft] = useState(() => readShippingDraft(user._id));
-  const [address, setAddress] = useState(draft.shippingAddress?.country?.trim().toUpperCase() === "HU" ? draft.shippingAddress : { address: "", postalCode: "", city: "", country: "HU" });
+  const [address, setAddress] = useState(() => {
+    const saved = draft.shippingAddress;
+    if (typeof saved?.country === "string" && saved.country.trim().toUpperCase() === "HU" &&
+        ["address", "postalCode", "city"].every((field) => typeof saved[field] === "string")) {
+      return { address: saved.address, postalCode: saved.postalCode, city: saved.city, country: "HU" };
+    }
+    return { address: "", postalCode: "", city: "", country: "HU" };
+  });
   const [phone, setPhone] = useState(draft.recipientPhone || "");
   const [locker, setLocker] = useState(draft.foxpostLocker || null);
   const [lockers, setLockers] = useState(null);
@@ -29,7 +36,7 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
   const displayedPhone = lockedCheckout?.recipientPhone || lockedCheckout?.payload?.recipientPhone || phone;
 
   useEffect(() => {
-    dispatch(selectShippingMethod(draft.shippingMethod || "standard"));
+    dispatch(selectShippingMethod(["standard", "express", "foxpost"].includes(draft.shippingMethod) ? draft.shippingMethod : "standard"));
   }, [draft, dispatch]);
 
   useEffect(() => {
@@ -58,8 +65,8 @@ const ShippingInformation = ({ lockedCheckout, recoveryId }) => {
     dispatch(setShippingAdress(address));
     dispatch(setFoxpostDetails({ recipientPhone: phone, foxpostLocker: officialLocker || locker, foxpostListReady: Boolean(officialLocker) }));
     const complete = shippingMethod === "foxpost" ? officialLocker && normalizeRecipientPhone(phone) :
-      address.address.trim().length >= 2 && address.city.trim().length >= 2 && /^[A-Za-z]{2}$/.test(address.country.trim()) &&
-      (address.country.trim().toUpperCase() === "HU" ? /^\d{4}$/.test(address.postalCode.trim()) : address.postalCode.trim().length >= 2);
+      address.address.trim().length >= 2 && address.city.trim().length >= 2 &&
+      address.country === "HU" && /^\d{4}$/.test(address.postalCode.trim());
     dispatch(getShippingAddressError(complete ? null : shippingMethod === "foxpost" ? "Válassz elérhető automatát és adj meg magyar mobiltelefonszámot." : "Please complete the shipping address."));
     localStorage.setItem(shippingDraftKey(user._id), JSON.stringify({ shippingMethod, shippingAddress: address, recipientPhone: phone, foxpostLocker: officialLocker || locker }));
   }, [address, phone, locker, lockers, shippingMethod, dispatch, lockedCheckout, user._id]);

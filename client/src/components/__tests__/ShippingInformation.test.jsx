@@ -65,3 +65,21 @@ test("an account's empty draft never falls back to another account's Redux detai
   expect(screen.queryByText(locker.name)).not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(shippingDraftKey(accountB._id)))).toMatchObject({ recipientPhone: "", foxpostLocker: null });
 });
+
+test.each([
+  { ...draftA.shippingAddress, country: "AT" },
+  { ...draftA.shippingAddress, country: 123 },
+  { city: "Szeged", country: "HU" },
+])("rejects foreign or malformed drafts and restores an editable domestic form: %j", (shippingAddress) => {
+  localStorage.setItem(shippingDraftKey(accountA._id), JSON.stringify({ shippingAddress, shippingMethod: "retired" }));
+  const store = configureStore({ reducer: { user: userReducer, order: orderReducer, cart: cartReducer } });
+  store.dispatch(userLogin(accountA));
+  const { container } = render(<Provider store={store}><ChakraProvider><Harness /></ChakraProvider></Provider>);
+  const country = container.querySelector('input[name="country"]');
+  expect(country).toHaveValue("HU");
+  expect(country).toHaveAttribute("readonly");
+  expect(store.getState().cart.shippingMethod).toBe("standard");
+  expect(store.getState().order.shippingAddress).toEqual({ address: "", city: "", postalCode: "", country: "HU" });
+  fireEvent.change(container.querySelector('input[name="city"]'), { target: { value: "Kecskemét" } });
+  expect(store.getState().order.shippingAddress.city).toBe("Kecskemét");
+});
