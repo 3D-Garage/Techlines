@@ -2,6 +2,7 @@ import { receiptSettings } from "../services/orderConfirmation.js";
 import HttpError from "../services/HttpError.js";
 import express from "express";
 import asyncHandler from "express-async-handler";
+import { recordEvent } from "../services/aftercare.js";
 import Order from "../models/Order.js";
 import CheckoutAttempt from "../models/CheckoutAttempt.js";
 import mongoose from "mongoose";
@@ -22,6 +23,7 @@ export const confirmOrder = asyncHandler(async (req, res) => {
 export const getOrders = asyncHandler(async (req, res) => {
   const archived = req.query.archived === "true";
   const orders = await Order.find({ archivedAt: { $exists: archived } })
+    .select("+aftercare")
     .sort(archived ? { archivedAt: -1 } : { createdAt: -1 }).select("+confirmation").lean();
   res.json(orders.map(({ confirmation, ...order }) => ({
     ...order,
@@ -68,9 +70,13 @@ export const setDelivered = asyncHandler(async (req, res) => {
   if (order.archivedAt || order.paymentStatus !== "COMPLETED" || !order.paidAt || !order.paypalOrderId || !order.paypalCaptureId || !proof) {
     throw new HttpError("Only a verified paid catalog order can be delivered.", 409);
   }
-  order.isDelivered = true;
-  order.deliveredAt = new Date();
-  res.json(await order.save());
+  // Recheck holds at the write boundary, including concurrent refunds.
+  const delivered = await Order.findOneAndUpdate({
+    _id: order._id, archivedAt: { $exists: false }, paymentStatus: "COMPLETED", isDelivered: false,
+    fullyRefunded: { $ne: true }, disputed: { $ne: true }, manualHold: { $ne: true }, returnHold: { $ne: true },
+  }, { $set: { isDelivered: true, deliveredAt: new Date() } }, { new: true });
+  if (!delivered) throw new HttpError("Delivery is blocked.", 409);
+  res.json(delivered);
 });
 export const retryConfirmation = asyncHandler(async (req, res) => {
   if (!mongoose.isObjectIdOrHexString(req.params.id)) throw new HttpError("Order not found.", 404);
@@ -86,6 +92,10 @@ export const retryConfirmation = asyncHandler(async (req, res) => {
 orderRoutes.post("/:id/confirmation/retry", protectRoute, admin, retryConfirmation);
 orderRoutes.route("/").post(createOrder).get(protectRoute, admin, getOrders);
 orderRoutes.post("/confirm", protectRoute, confirmOrder);
+orderRoutes.post("/:id/aftercare", protectRoute, admin, asyncHandler(async (req, res) => {
+  await recordEvent(req.params.id, req.user._id, req.body);
+  res.json({ recorded: true });
+}));
 orderRoutes.post("/:id/restore", protectRoute, admin, restoreOrder);
 orderRoutes.route("/:id").get(protectRoute, getOrder).delete(protectRoute, admin, deleteOrder).put(protectRoute, admin, setDelivered);
 export default orderRoutes;
