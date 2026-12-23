@@ -38,7 +38,7 @@ const orderSchema = new mongoose.Schema(
       }, { _id: false }),
       immutable: true,
     },
-    invoiceNumber: { type: String, unique: true, sparse: true, select: false },
+    invoiceNumber: { type: String, unique: true, sparse: true },
     invoicedBy: { type: mongoose.Schema.Types.ObjectId, select: false },
     invoicedAt: { type: Date, select: false },
     shippingAddress: {

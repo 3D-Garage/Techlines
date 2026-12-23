@@ -566,3 +566,18 @@ test("unavailable checkout hides the payment button and never loads the SDK (#40
   expect(sdkRequests).toBe(0);
   expect(state.creates).toHaveLength(0);
 });
+
+test("a separate billing address can be edited before home delivery payment", async ({ page }) => {
+  const state = await setup(page);
+  for (const key of ["address", "postalCode", "city"]) await page.locator('[name="' + key + '"]').fill(address[key]);
+  await page.getByText("A számlázási cím megegyezik a szállítási címmel").click();
+  const pay = page.getByRole("button", { name: "Test PayPal approval" });
+  await expect(pay).toBeDisabled();
+  await fillBilling(page);
+  await page.locator('[name="billing-address"]').fill("Másik utca 5");
+  await expect(pay).toBeEnabled();
+  await pay.click();
+  await expect.poll(() => state.creates.length).toBe(1);
+  expect(state.creates[0].billingAddress.address).toBe("Másik utca 5");
+  expect(state.creates[0].shippingAddress).toEqual(address);
+});

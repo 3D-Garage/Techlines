@@ -22,7 +22,7 @@ export const confirmOrder = asyncHandler(async (req, res) => {
 export const getOrders = asyncHandler(async (req, res) => {
   const archived = req.query.archived === "true";
   const orders = await Order.find({ archivedAt: { $exists: archived } })
-    .sort(archived ? { archivedAt: -1 } : { createdAt: -1 }).select("+confirmation +invoiceNumber").lean();
+    .sort(archived ? { archivedAt: -1 } : { createdAt: -1 }).select("+confirmation").lean();
   res.json(orders.map(({ confirmation, ...order }) => ({
     ...order,
     ...(confirmation && { confirmation: {

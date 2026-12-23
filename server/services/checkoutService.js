@@ -90,9 +90,9 @@ function billingDetails(value) {
 }
 
 export function normalizeCheckoutInput(body = {}) {
+  const billingAddress = body.billingAddress === undefined ? undefined : billingDetails(body.billingAddress);
   if (typeof body.requestId !== "string" || !/^[A-Za-z0-9_-]{8,100}$/.test(body.requestId)) throw fail("A valid requestId is required.", 400);
   if (!SUPPORTED_SHIPPING_METHODS.has(body.shippingMethod)) throw fail("Unsupported shipping method", 400);
-  const billingAddress = body.billingAddress === undefined ? undefined : billingDetails(body.billingAddress);
   if (body.shippingMethod === "foxpost") {
     const foxpostLockerId = typeof body.foxpostLockerId === "string" || typeof body.foxpostLockerId === "number" ? String(body.foxpostLockerId) : "";
     if (!/^\d{1,20}$/.test(foxpostLockerId)) throw fail("Válassz FOXPOST csomagautomatát.", 400);

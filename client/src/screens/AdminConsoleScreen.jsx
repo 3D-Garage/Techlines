@@ -1,4 +1,3 @@
-import InvoiceLink from "../components/InvoiceLink";
 import { useLocale } from "../i18n/LocaleProvider";
 import { localizeUiError, formatUi, paymentStatusLabel } from "../i18n/ui";
 import {
@@ -13,6 +12,7 @@ import { Link as ReactLink, Navigate, useLocation } from "react-router-dom";
 import { getProducts } from "../redux/actions/productAction";
 import axios from "axios";
 import OrderShippingDetails from "../components/OrderShippingDetails";
+import InvoiceLink from "../components/InvoiceLink";
 import {
   createAdminProduct, deleteAdminProduct, deleteOrder, deleteUser, getAllOrders, getAllUsers,
   removeReview, restoreOrder, retryConfirmation, setDelivered, updateAdminProduct,
